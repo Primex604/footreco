@@ -1,0 +1,64 @@
+.subHeader {
+    color: #3b82f6; // FIFA Blue accent
+    font-size: 0.8rem;
+    letter-spacing: 3px;
+    margin-top: 2rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 5px;
+}
+
+.uiOverlay {
+    position: relative;
+    top: 40px;
+    left: 40px;
+    z-index: 10;
+    pointer-events: none;
+
+    .tag {
+        color: #3b82f6;
+        font-family: monospace;
+        font-size: 0.8rem;
+        letter-spacing: 3px;
+    }
+
+    h1 {
+        font-size: 3rem;
+        font-weight: 900;
+        margin-top: 0.5rem;
+        text-transform: uppercase;
+        color: white;
+        text-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+    }
+}
+
+.nationList {
+    position: absolute;
+    list-style: none;
+    padding: 0;
+    margin-top: 1rem;
+    max-height: 60vh; // Allows scrolling if there are many countries (like UEFA)
+    overflow-y: auto;
+
+    .nationItem {
+        padding: 12px 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #efefef;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        display: flex;
+        align-items: center;
+        transition: color 0.2s;
+
+        &:hover {
+            color: #00ff85; // FIFA Green accent
+            cursor: pointer;
+        }
+
+        .bullet {
+            width: 4px;
+            height: 4px;
+            background: #3b82f6;
+            margin-right: 15px;
+        }
+    }
+}
