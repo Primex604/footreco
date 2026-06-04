@@ -1,4 +1,4 @@
-$bg-dark: #1a1a1c;
+$bg-dark: #1a1a1c; // #F4EBD0 the recomended color
 $bg-card: rgba(45, 45, 48, 0.9);
 $fifa-blue: #3b82f6;
 $fifa-accent: #00ff85;
@@ -9,7 +9,7 @@ $text-dim: #949497;
     display: grid;
     grid-template-columns: 300px 1fr;
     height: 100vh;
-    background-color: $bg-dark;
+    background-color: var(--bg-main);
     color: $text-main;
     font-family: 'DIN Condensed', 'Roboto Condensed', sans-serif;
     overflow: hidden;

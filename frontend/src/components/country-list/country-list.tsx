@@ -1,15 +1,14 @@
 import styles from './country-list.module.scss';
-import geoDataRaw from "../../assets/worldmap.json";
 import { countryService } from '../../services/countryService';
 import { useEffect, useState } from 'react';
-const geoData = geoDataRaw as any
-const flagUrl = `https://hatscripts.github.io/circle-flags/flags/${null}.svg`
+import type { Country } from '../../services/indexdb';
+import { useSelection } from '../../contexts/selectionContext';
 
-interface ListProps {
-    selectedFed: string | null;
-}
+// import geoDataRaw from "../../assets/worldmap.json";
+// const geoData = geoDataRaw as any
 
-function CountryList({ selectedFed }: ListProps) {
+function CountryList() {
+    const { selectedFed, setSelectedCountry } = useSelection()
     const [countries, setCountries] = useState<any[]>([]);
 
     useEffect(() => {
@@ -19,7 +18,7 @@ function CountryList({ selectedFed }: ListProps) {
                 const list = await countryService.getByConfederation(selectedFed);
                 
                 // Sort by name for the UI
-                const sortedNames = list.map(c => c.name).sort();
+                const sortedNames = [...list].sort((a, b) => a.name.localeCompare(b.name));
                 setCountries(sortedNames);
             } else {
                 setCountries([]); // Clear list if no federation is selected
@@ -41,10 +40,10 @@ function CountryList({ selectedFed }: ListProps) {
 
             {selectedFed && 
                 <ul className={styles.nationList}>
-                    {countries.map((name: any) => (
-                        <li key={name} className={styles.nationItem}>
-                            <span className={styles.bullet}></span>
-                            {name.toUpperCase()}
+                    {countries.map((country: Country) => (
+                        <li key={country.name} className={styles.nationItem} onClick={() => setSelectedCountry(country)}>
+                            <img src={countryService.getFlag(country.code)} width={50}/>
+                            {country.name.toUpperCase()}
                         </li>
                     ))}
                 </ul>

@@ -1,0 +1,119 @@
+import { Link } from 'react-router-dom';
+import styles from './search.module.scss';
+import { useEffect, useState } from 'react';
+import { countryService } from '../../services/countryService';
+import { federationService } from '../../services/federationService';
+import CountryData from '../country-data/country-data';
+import { useSelection } from '../../contexts/selectionContext';
+
+function Search( {side}: {side: 'left' | 'right'} ){
+    const { selectedCountry, setSelectedCountry } = useSelection();
+    const [popularCo, setPopularCo] = useState<any[]>([])
+    const [confeds, setConfeds] = useState<any[]>([])
+	const [search, setSearch] = useState('');
+
+    useEffect(() => {
+        const fetchPopular = async () => {
+            try {
+                const countries = await countryService.getPopularCountries();
+                setPopularCo(countries);
+
+                const confederations = await federationService.getConfederationTabs();
+                setConfeds(confederations)
+
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        if(side === 'left' && popularCo.length === 0){
+            fetchPopular()
+        }
+
+    }, [side, popularCo.length])
+
+	
+    const leagues = [
+		{ id: 'eng', name: 'Premier League', flag: '🇬🇧', color: '#3d195b', url: '/test' },
+		{ id: 'esp', name: 'La Liga', flag: '🇪🇸', color: '#ee1c25', url: '/test'  },
+		{ id: 'ita', name: 'Serie A', flag: '🇮🇹', color: '#008fd7', url: '/test'  },
+		{ id: 'ger', name: 'Bundesliga', flag: '🇩🇪', color: '#d2021b', url: '/test'  },
+	];
+
+    return(
+        <div>
+            {(side === 'left' || !side) &&
+            (
+                <div className={styles.dashboard}>
+                    <aside className={styles.sidebar}>
+						<h3 className={styles.sectionTitle}>TOP LEAGUES</h3>
+						<nav>
+							{leagues.map(l => (
+								<Link to={l.url} viewTransition key={l.id} className={styles.sideItem} >
+									<span className={styles.flag}>{l.flag}</span>
+									{l.name}
+								</Link>
+							))}
+						</nav>
+
+						<h3 className={styles.sectionTitle}>TOOLS</h3>
+						<nav>
+							<Link to={'/map'} viewTransition className={styles.sideItem}>
+								<span>Search</span>
+							</Link>
+						</nav>
+					</aside>
+
+                    <div className={styles.nationsContainer}>
+                        <h1>Popular Countries</h1>
+                        <div className={styles.popularGrid}>
+                            {popularCo.map(co => (
+                                <li key={co.name} className={styles.nationItem} onClick={() => setSelectedCountry(co)}>
+                                    <img src={countryService.getFlag(co.code)} width={50}/>
+                                    {/* {co.name.toUpperCase()} */}
+                                </li>
+                            ))}
+                            <li key={'search'} className={styles.searchIcon}>
+                                <i className={"fa-solid fa-magnifying-glass"}></i>
+                                {/* {co.name.toUpperCase()} */}
+                            </li>
+                        </div>
+
+                        <div className={styles.searchWrapper}>
+                            <input
+                                type="text"
+                                placeholder="Search teams, leagues or matches..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className={styles.searchInput}
+                            />
+                        </div>
+                        <h1>Full List</h1>
+                        <div className='tabs'>
+                            {confeds.map(fed => (
+                                <button>{fed}</button>
+
+                            ))}
+                        </div>
+                        <nav className={styles.nationList}>
+                            {popularCo.map(co => (
+                                <li key={co.name} className={styles.nationItem}>
+                                    <img src={countryService.getFlag(co.code)} width={50}/>
+                                    {co.name.toUpperCase()}
+                                </li>
+                            ))}
+                        </nav>
+                    </div>
+                </div>
+            )}
+
+            {(side === 'right' || !side) && (
+                <div className={styles.dashboard_2}>
+                    <CountryData/>
+                </div>
+            )}
+        </div>
+    )
+}
+
+export default Search;

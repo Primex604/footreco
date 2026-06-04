@@ -1,23 +1,37 @@
 import { useEffect } from 'react'
-import './App.css'
-import Header from './components/header/header'
+import './App.scss'
+import Layout from './Layout'
 import Landing from './components/landing/landing'
 import MainSearch from './components/main-search/main-search'
-import WorldMap from './components/world-map/world-map'
-import { countryService } from './services/countryService'
+import { dataLoaderService } from './services/dataLoaderService'
+import { ThemeProvider } from './contexts/themeContext'
+import { SelectionProvider } from './contexts/selectionContext'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import { AnimatePresence } from 'framer-motion'
+import Header from './components/header/header'
+import Search from './components/search/search'
 
 function App() {
+	const location = useLocation();
+
 	useEffect(() => {
-		countryService.initializeCache();
+		dataLoaderService.initializeCache();
 	}, [])
 
 	return (
-		<>
-			<Header/>
-			<MainSearch/>
-			{/* <WorldMap/> */}
-			{/* <Landing/> */}
-		</>
+		<ThemeProvider>
+			<SelectionProvider>
+				<Header />
+				<AnimatePresence mode='popLayout'>
+					<Routes location={location} key={location.pathname}>
+						<Route path='/' element={<Layout left={<Landing side={'left'} />} right={<Landing side={'right'} />} />} />
+						<Route path='/map' element={<MainSearch />} />
+						<Route path='/test' element={<Layout left={<Landing side={'right'} />} right={<Landing side={'left'} />} />} />
+						<Route path='/search' element={ <Layout left={<Search side={'left'} />} right={<Search side={'right'} />} /> } />
+					</Routes>
+				</AnimatePresence>
+			</SelectionProvider>
+		</ThemeProvider>
 	)
 }
 

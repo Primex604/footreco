@@ -8,12 +8,12 @@ export const getTeamById = async (req: Request, res: Response) => {
         const query = `
             SELECT 
                 name, 
-                shortname,
-                code,
+                short_name,
+                code
             FROM
                 teams
             WHERE
-                teams.id = ?
+                teams.public_id = ?
         `;
 
         const result = await client.execute({
@@ -22,7 +22,7 @@ export const getTeamById = async (req: Request, res: Response) => {
         })
 
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Equipo no encontrado' });
+            return res.status(404).json({ error: 'Team not found' });
         }
 
         res.json(result.rows[0])

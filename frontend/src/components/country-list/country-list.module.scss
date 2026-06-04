@@ -7,6 +7,10 @@
     padding-bottom: 5px;
 }
 
+.listContainer{
+    border: 1px solid black;
+}
+
 .uiOverlay {
     position: relative;
     top: 40px;
@@ -34,7 +38,7 @@
 .nationList {
     position: absolute;
     list-style: none;
-    padding: 0;
+    padding: 10px;
     margin-top: 1rem;
     max-height: 60vh; // Allows scrolling if there are many countries (like UEFA)
     overflow-y: auto;
@@ -54,11 +58,11 @@
             cursor: pointer;
         }
 
-        .bullet {
-            width: 4px;
-            height: 4px;
-            background: #3b82f6;
+        img{
             margin-right: 15px;
+            border: 2px solid gold;
+            border-radius: 50px;
+            object-fit: cover;
         }
     }
 }

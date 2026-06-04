@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import * as CountriesController from '../controllers/countriesController';
+import { validateIdV7 } from '../middleware/validateId';
 
 const router = Router()
 
-router.get('/test', CountriesController.test)
 router.get('/allActive', CountriesController.fetchActiveCountries)
-// router.get('/migrate', CountriesController.migrate) -- DO NOT USE Route for updating public ids for inserted countries before change
+router.get('/:id/details', validateIdV7, CountriesController.getCountryDetail)
+router.get('/popular', CountriesController.getPopularCountriesData)
 
 export default router;

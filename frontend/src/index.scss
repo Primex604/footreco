@@ -1,0 +1,93 @@
+:root {
+	--sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+	--heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+	--mono: ui-monospace, Consolas, monospace;
+}
+
+.theme-modern {
+	--bg-main: #1a1a1c;
+	--bg-card: rgba(45, 45, 48, 0.9);
+	--accent: #3b82f6;
+	--text-main: #ffffff;
+	--text-dim: #949497;
+	--grid-dots: rgba(255, 255, 255, 0.05);
+	--bg-map: #0B132B;
+}
+
+.theme-classic {
+	--bg-main: #F4EBD0;
+	--bg-card: rgba(209, 196, 168, 0.4);
+	--accent: #A68A56;
+	--text-main: #3E362E;
+	--text-dim: #5D534A;
+	--grid-dots: rgba(62, 54, 46, 0.1);
+	--bg-map: #fdf5e6
+	/* --bg-map: #E9DCC9 v2*/
+
+	/* Puntos café suave */
+}
+
+#root {
+	max-width: 100%;
+	margin: 0 auto;
+	text-align: center;
+	min-height: 100svh;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	font: 18px/145% var(--sans);
+	letter-spacing: 0.18px;
+	color-scheme: light dark;
+
+	@media (max-width: 1024px) {
+		font-size: 16px;
+	}
+}
+
+h1,
+h2 {
+	font-family: var(--heading);
+	font-weight: 50;
+	color: var(--text-h);
+}
+
+h1 {
+	font-size: 56px;
+	letter-spacing: -1.68px;
+	margin: 32px 0;
+
+	@media (max-width: 1024px) {
+		font-size: 36px;
+		margin: 20px 0;
+	}
+}
+
+h2 {
+	font-size: 24px;
+	line-height: 118%;
+	letter-spacing: -0.24px;
+	margin: 0 0 8px;
+
+	@media (max-width: 1024px) {
+		font-size: 20px;
+	}
+}
+
+p {
+	margin: 0;
+}
+
+code {
+	font-family: var(--mono);
+	display: inline-flex;
+	border-radius: 4px;
+	color: var(--text-h);
+	font-size: 15px;
+	line-height: 135%;
+	padding: 4px 8px;
+	background: var(--code-bg);
+}

@@ -1,6 +1,6 @@
 import Dexie, {type Table} from "dexie";
 
-export const apiUrl = 'http://localhost:3000/api'
+export const apiUrl = import.meta.env.VITE_API_URL;
 
 export interface Country{
     id: string,
@@ -9,14 +9,25 @@ export interface Country{
     confederation: string
 }
 
+export interface Federation{
+    name: string,
+    acronym: string,
+    type: string,
+    displayOrder: number
+}
+
 export class IDXDatabase extends Dexie {
     countries!: Table<Country>;
+    countryDetails!: Table<any>;
+    federations!: Table<Federation>;
 
     constructor(){
         super('FootrecoDB');
 
         this.version(1).stores({
-            countries: 'code, confederation'
+            countries: 'id, code, confederation',
+            countryDetails: 'id, timestamp',
+            federations: 'displayOrder, acronym, type'
         })
     }
 }

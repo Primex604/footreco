@@ -1,0 +1,27 @@
+.container{
+    display: flex;
+    flex-direction: column;
+}
+
+.ranking_grid{
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr; // Estilo SofaScore
+    gap: 1px;
+    background-color: gray;
+    color: #f8fafc;
+}
+
+.rank_card{
+    display: flex;
+    flex-direction: column;
+    background-color: darkgray;
+    border-radius: 25px;
+
+    > span{
+        border-bottom: 1px solid black;
+    }
+
+    :nth-child(2){
+        font-size: 25px;
+    }
+}

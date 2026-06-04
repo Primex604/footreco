@@ -1,22 +1,21 @@
 import { useState } from 'react';
 import { ComposableMap, Geographies, Geography, ZoomableGroup } from 'react-simple-maps';
+import { useTheme } from '../../contexts/themeContext';
 import geoData from "../../assets/worldmap.json";
 import styles from './world-map.module.scss';
+import { useSelection } from '../../contexts/selectionContext';
 
 type FederationName = "UEFA" | "CONMEBOL" | "AFC" | "CAF" | "CONCACAF" | "OFC";
 
-interface WorldMapProps {
-    selectedFed: string | null;
-    setSelectedFed: (fed: string | null) => void;
-}
-
-function WorldMap({ selectedFed, setSelectedFed }: WorldMapProps) {
+function WorldMap() {
+    const { theme } = useTheme();
+    const { selectedFed, setSelectedFed } = useSelection()
     const [hoveredFed, setHoveredFed] = useState<string | null>(null);
     const [position, setPosition] = useState<{
         center: [number, number]; // This is the magic fix
         zoom: number;
     }>({
-        center: [0, 20], 
+        center: [0, 10], 
         zoom: 1 
     });
 
@@ -42,13 +41,16 @@ function WorldMap({ selectedFed, setSelectedFed }: WorldMapProps) {
             const config = fedConfig[federation as FederationName] || { center: [0, 20], zoom: 1 };
             setPosition(config);
         }
-        console.log("Selected Federation:", federation);
     };
 
     return (
         <div className={styles.mapContainer}>
             <ComposableMap
-                projectionConfig={{ scale: 200 }}
+                width={700} 
+                height={650} 
+                projectionConfig={
+                    { scale: 250, center: [0, -17]  }
+                }
                 className={styles.mapSvg}
             >
                 <ZoomableGroup
@@ -69,6 +71,27 @@ function WorldMap({ selectedFed, setSelectedFed }: WorldMapProps) {
                                 if (isAntarctica) return null
 
                                 const isHighlighted = isInteractive && (hoveredFed === currentFed || selectedFed === currentFed);
+                                const geostyle = {
+                                    default: {
+                                        fill: isInteractive ? isHighlighted ? theme.map.land_active : theme.map.land_fill : theme.map.land_inactive,
+                                        stroke: isInteractive ? isHighlighted ? theme.map.land_active : theme.map.land_fill : theme.map.land_inactive,
+                                        strokeWidth: isHighlighted ? 1 : 0,
+                                        transition: "all 250ms", // Smooth transition for the glow
+                                        outline: "none",
+                                        cursor: isInteractive ? "pointer" : "default", 
+                                    },
+                                    hover: {
+                                        fill: isInteractive ? isHighlighted ?  theme.map.land_active : theme.map.land_fill : theme.map.land_inactive,
+                                        cursor: isInteractive ? "pointer" : "default", 
+                                        stroke: isInteractive ? theme.map.land_active : theme.map.land_fill,
+                                        strokeWidth: isInteractive ? 1 : 0,
+                                        outline: "none",
+                                    },
+                                    pressed: {
+                                        fill: isInteractive ? "#00ff85" : "#d2b48c",
+                                        outline: "none",
+                                    },
+                                }
 
                                 return (
                                     <Geography
@@ -78,27 +101,7 @@ function WorldMap({ selectedFed, setSelectedFed }: WorldMapProps) {
                                         onMouseLeave={isInteractive ? () => setHoveredFed(null) : undefined}
                                         onClick={isInteractive ? () => handleCountryClick(geo) : undefined}
                                         className={styles.geography}
-                                        style={{
-                                            default: {
-                                                fill: isHighlighted ?  "#3b82f6" : "#1a1a1c",
-                                                stroke: isHighlighted ? "#3b82f6" : "#2d2d30",
-                                                strokeWidth: isHighlighted ? 1 : 0,
-                                                transition: "all 250ms", // Smooth transition for the glow
-                                                outline: "none",
-                                                cursor: isInteractive ? "pointer" : "default", 
-                                            },
-                                            hover: {
-                                                fill: isInteractive ? "#3b82f6" : "#1a1a1c",
-                                                cursor: isInteractive ? "pointer" : "default", 
-                                                stroke: isInteractive ? "#3b82f6" : "#1a1a1c",
-                                                strokeWidth: isInteractive ? 1 : 0,
-                                                outline: "none",
-                                            },
-                                            pressed: {
-                                                fill: isInteractive ? "#00ff85" : "#1a1a1c",
-                                                outline: "none",
-                                            },
-                                        }}
+                                        style={geostyle}
                                     />
                                 )
                             })

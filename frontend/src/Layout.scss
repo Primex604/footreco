@@ -1,0 +1,86 @@
+$bg-color: #0b0f17;
+$page-color: red;
+$border-color: #1e293b;
+$accent-blue: #3b82f6;
+$text-color: #ffffff;
+
+.border {
+	padding: 0px 50px;
+	background-color: #5C4033;
+	overflow: visible;
+}
+
+.container {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	width: 100%;
+	padding-left: 5px;
+	padding-right: 5px;
+
+	perspective: 2500px !important; 
+	transform-style: preserve-3d !important;
+	overflow: visible !important;
+}
+
+.page {
+	overflow-y: clip;
+}
+
+.left {
+	background-color: #121417 !important;
+	/* Deep Slate (No more blue) */
+	border-radius: 8px 0 0 8px;
+	box-shadow:
+		-1px 0 0 0 rgba(255, 255, 255, 0.05), /* Edge Highlight */
+		-6px 0 0 0 #1a1d21, /* Page 1 */
+		-7px 0 0 0 rgba(255, 255, 255, 0.05), /* Edge Highlight */
+		-12px 0 0 0 #22262a, /* Page 2 */
+		-13px 0 0 0 rgba(255, 255, 255, 0.05), /* Edge Highlight */
+		-18px 0 0 0 #2a2e33, /* Page 3 */
+		-19px 0 0 0 rgba(255, 255, 255, 0.05), /* Edge Highlight */
+		-24px 0 0 0 #32373d, /* Page 4 */
+		-25px 0 0 0 rgba(255, 255, 255, 0.05), /* Edge Highlight */
+		-30px 0 0 0 #3a3f45, /* Page 5 */
+		-35px 0 20px rgba(0, 0, 0, 0.6); /* Outer Glow */
+}
+
+.right {
+	position: relative;
+	z-index: 100;
+	background-color: #121417 !important;
+	border-radius: 0 8px 8px 0;
+	box-shadow:
+		1px 0 0 0 rgba(255, 255, 255, 0.05),
+		6px 0 0 0 #1a1d21,
+		7px 0 0 0 rgba(255, 255, 255, 0.05),
+		12px 0 0 0 #22262a,
+		13px 0 0 0 rgba(255, 255, 255, 0.05),
+		18px 0 0 0 #2a2e33,
+		19px 0 0 0 rgba(255, 255, 255, 0.05),
+		24px 0 0 0 #32373d,
+		25px 0 0 0 rgba(255, 255, 255, 0.05),
+		30px 0 0 0 #3a3f45,
+		35px 0 20px rgba(0, 0, 0, 0.6);
+}
+.right {
+  position: relative;
+  /* Ensures this column doesn't 'trap' the flip inside its own box */
+  overflow: visible !important; 
+  transform-style: preserve-3d;
+  z-index: 10; /* Keeps the flipping page on top of the left side */
+}
+
+.page-content {
+  backface-visibility: hidden; /* Prevents seeing the 'back' of the content */
+  transform-style: preserve-3d;
+}
+
+
+/* This creates the clean, sharp vertical book line separating the components */
+.spine {
+	width: 1px;
+	background-color: #444444;
+	/* Adjust code theme color here (e.g., border color) */
+	height: 100%;
+	align-self: stretch;
+}

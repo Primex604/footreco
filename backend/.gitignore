@@ -4,3 +4,4 @@
 *.png
 teams.json
 /node_modules
+/database-files
