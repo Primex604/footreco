@@ -25,6 +25,13 @@
   margin-bottom: 1rem;
 }
 
+.team{
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+}
+
 .sideItem {
   width: 100%;
   display: flex;
@@ -66,13 +73,15 @@
 
 .matchRow {
   display: grid;
-  grid-template-columns: 50px 1fr 60px 1fr 60px;
-  align-items: center;
-  padding: 1rem;
-  border-bottom: 1px solid rgba(255,255,255,0.05);
-  text-align: center;
+  grid-template-columns: 50px 30px 1fr 60px 1fr 30px 60px;
+  align-items: center;   /* Keeps things vertically centered */
+  justify-items: center; /* Add this to center things horizontally */
+  // padding: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   font-size: 0.95rem;
 
+  .scoreBox {display: flex; flex-direction: column; font-weight: 900; background: #1e293b; border-radius: 2px;}
+  .schedule { display: flex; flex-direction: column;}
   .time { color: #64748b; font-size: 0.8rem; }
   .score { font-weight: 900; background: #1e293b; border-radius: 2px; }
   .live { color: #00ff85; font-weight: 800; font-size: 0.7rem; }

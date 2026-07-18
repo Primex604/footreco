@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
   backend:
     build: ./backend
@@ -6,9 +8,12 @@ services:
     volumes:
       - ./backend:/app
       - /app/node_modules
+      - ./backend/database-files:/app/database-files
     env_file: ./backend/.env
     environment:
       - CHOKIDAR_USEPOLLING=true
+      - TURSO_DATABASE_URL=file:///app/database-files/production_backup.db
+      - TURSO_AUTH_TOKEN=devtesting
 
   frontend:
     build: ./frontend

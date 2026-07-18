@@ -10,6 +10,9 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import Header from './components/header/header'
 import Search from './components/search/search'
+import Container from './Container'
+import MatchCompact from './components/match-compact/match-compact'
+import { LayoutProvider } from './contexts/layoutContext'
 
 function App() {
 	const location = useLocation();
@@ -19,19 +22,65 @@ function App() {
 	}, [])
 
 	return (
-		<ThemeProvider>
-			<SelectionProvider>
-				<Header />
-				<AnimatePresence mode='popLayout'>
-					<Routes location={location} key={location.pathname}>
-						<Route path='/' element={<Layout left={<Landing side={'left'} />} right={<Landing side={'right'} />} />} />
-						<Route path='/map' element={<MainSearch />} />
-						<Route path='/test' element={<Layout left={<Landing side={'right'} />} right={<Landing side={'left'} />} />} />
-						<Route path='/search' element={ <Layout left={<Search side={'left'} />} right={<Search side={'right'} />} /> } />
-					</Routes>
-				</AnimatePresence>
-			</SelectionProvider>
-		</ThemeProvider>
+		<LayoutProvider>
+			<ThemeProvider>
+				<SelectionProvider>
+					<Header />
+					<AnimatePresence mode='popLayout'>
+						<Routes location={location} key={location.pathname.split('/')[1] || '/'}>
+							<Route element={<Layout /> }>
+								<Route 
+									path='/' 
+									element={
+										<Container 
+											left={<Landing side={'left'} />} 
+											right={<Landing side={'right'} />} 
+										/>
+									} 
+								/>
+								<Route path='/map' element={<MainSearch />} />
+								<Route path='search'>
+									<Route 
+										index
+										element={
+											<Container 
+												left={<Search mode={'search'} />} 
+												right={<Search mode={'country'} />} 
+											/>
+										}
+									/>
+									<Route path=':countryId'>
+										<Route 
+											index 
+											element={
+												<Container
+													left={<Search mode={'search'} />} 
+													right={<Search mode={'country'} />} 
+												/>
+											}
+										/>
+										<Route
+											path=':tournamentId'
+											element={
+												<Container
+													left={<Search mode={'tournament'} />}
+													right={<MatchCompact/>}
+												/>
+											}
+										/>
+									</Route>
+								</Route>
+							{/* 
+							<Route index element={ <Layout left={<Search mode={'search'} />} right={<Search mode={'country'} />} /> } />
+							<Route path=':countryId' element={ <Layout left={<Search mode={'search'} />} right={<Search mode={'country'} />} /> } />
+							<Route path='tournament/:tourId' element={ <Layout left={<Search mode={'country'} />} right={<Search mode={'tournament'}/>} /> } />
+							</Route> */}
+							</Route>
+						</Routes>
+					</AnimatePresence>
+				</SelectionProvider>
+			</ThemeProvider>
+		</LayoutProvider>
 	)
 }
 

@@ -2,15 +2,38 @@ import styles from './country-data.module.scss';
 import { useSelection } from '../../contexts/selectionContext';
 import { useEffect, useState } from 'react';
 import { countryService } from '../../services/countryService';
+import prxRanking from '/PRX_ranking.svg';
+import fifaRanking from '/FIFA_ranking.svg';
+import { Link, useParams } from 'react-router-dom';
+
+const fifaRankingUrl = 'https://inside.fifa.com/fifa-world-ranking/men'
 
 function CountryData(){
-    const { selectedCountry } = useSelection()
-    const [data, setData] = useState<any>(null);
+    const { countryId } = useParams<{countryId: string}>();
+    const { selectedCountry, setSelectedCountry } = useSelection()
+    const [ data, setData ] = useState<any>(null);
+
+    useEffect(() => {
+        const resolveAndFetch = async() => {
+            if(!countryId) return;
+
+            try {
+                const cachedCountry = await countryService.getCachedCountry(countryId)
+
+                if((cachedCountry && !selectedCountry) || (cachedCountry != selectedCountry)) {
+                    setSelectedCountry(cachedCountry)
+                }
+            } catch (error) {
+                console.error("Error loading country data: ", error)
+            }
+        }
+
+        resolveAndFetch()
+    }, [countryId])
 
     useEffect(() => {
         if (!selectedCountry) return;
 
-        // 2. La llamada a la API sucede AQUÍ de forma reactiva
         const fetchData = async () => {
             const fullData = await countryService.getCountryDetail(selectedCountry.id);
             setData(fullData);
@@ -27,13 +50,12 @@ function CountryData(){
         )
     ;
 
-    console.log(data[0])
-    console.log(selectedCountry)
-
     return (
         <div className={styles.container}>
-            <img src={countryService.getFlag(selectedCountry.code)} width={50}/>
-            <span>{data[0].country_name}</span>
+            <div className={styles.countryHeader}>
+                <img src={countryService.getFlag(selectedCountry.code)} width={50}/>
+                <span>{data[0].country_name}</span>
+            </div>
 
             {selectedCountry.name !== 'International' && (
                 <>
@@ -42,30 +64,39 @@ function CountryData(){
                     </p>
                     <div className={styles.ranking_grid}>
                         <div className={styles.rank_card}>
-                            <span> FIFA Rank</span>
-                            <span> 1° </span>
-                            <span> 3641 pts </span>
+                            <a className={styles.logoWrapper} href={fifaRankingUrl} target="_blank" rel="noopener noreferrer">
+                                <img src={fifaRanking} className={styles.fifaLogo}/>
+                            </a>
+                            <div className={styles.rankData}>
+                                <span className={styles.rankNumber}> 1° </span>
+                                <span> 3641 pts </span>
+                            </div>
                         </div>
                         <div className={styles.rank_card}>
-                            <span> ELO Rank</span>
-                            <span> 1°</span>
-                            <span> 2418 pts </span>
-                        </div>
-                        <div className={styles.rank_card}>
-                            <span> PRX Power Rank</span>
-                            <span> 2° </span>
-                            <span> 5719 pts </span>
+                            <div className={styles.logoWrapper}>
+                                <img src={prxRanking} className={styles.rankLogo} />
+                            </div>
+                            <div className={styles.rankData}>
+                                <span className={styles.rankNumber}> 2° </span>
+                                <span> 5719 pts </span>
+                            </div>
                         </div>
                     </div>
                 </>
             )}
-            <nav>
-                {data[0].domestic_competitions.map((comp:any) => (
-                    <li>
-                        {comp.name}
-                    </li>
-                ))}
-            </nav>
+            <h2>Competitions</h2>
+                <div className={styles.listContainer}>
+                    <ul className={styles.nationList}>
+                        {data[0].domestic_competitions.map((comp: any) => {
+                            const url = `${comp.name.toLowerCase().replace(/ /g, '-')}`
+                            return(
+                                <Link key={comp.id} to={`/search/${countryId}/${url}`} className={styles.nationItem}>
+                                    {comp.name}
+                                </Link>
+                            )
+                        })}
+                    </ul>
+                </div>
         </div>
 
     )

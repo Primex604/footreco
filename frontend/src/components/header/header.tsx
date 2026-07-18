@@ -1,7 +1,7 @@
 import { useState } from 'react';
 // import { useTheme } from '../../contexts/themeContext';
 import styles from './header.module.scss';
-import pageLogo from '../../../public/footreco.svg';
+import pageLogo from '/footreco.svg';
 
 function Header() {
   	// const { theme, toggleTheme } = useTheme();
@@ -29,15 +29,10 @@ function Header() {
 					}
 				</div>
 
-				{/* Search Bar: Crítica para navegar 4M de registros */}
-				<div className={styles.searchWrapper}>
-					<input
-						type="text"
-						placeholder="Search teams, leagues or matches..."
-						value={search}
-						onChange={(e) => setSearch(e.target.value)}
-						className={styles.searchInput}
-					/>
+				<div>
+					<span>Github</span>
+					<span>Dev notes</span>
+					<span>Contact</span>
 				</div>
 			</div>
 		</header>

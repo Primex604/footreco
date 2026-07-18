@@ -1,36 +1,69 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import styles from './search.module.scss';
 import { useEffect, useState } from 'react';
 import { countryService } from '../../services/countryService';
 import { federationService } from '../../services/federationService';
 import CountryData from '../country-data/country-data';
 import { useSelection } from '../../contexts/selectionContext';
+import TournamentData from '../tournament-data/tournament-data';
+import type { Country } from '../../services/indexdb';
 
-function Search( {side}: {side: 'left' | 'right'} ){
-    const { selectedCountry, setSelectedCountry } = useSelection();
-    const [popularCo, setPopularCo] = useState<any[]>([])
+function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
+    const { setSelectedCountry } = useSelection();
+    const [countryList, setCountryList] = useState<any[]>([])
     const [confeds, setConfeds] = useState<any[]>([])
+    const [selectedTab, setSelectedTab] = useState<string>()
 	const [search, setSearch] = useState('');
+    const navigate = useNavigate()
 
     useEffect(() => {
         const fetchPopular = async () => {
             try {
-                const countries = await countryService.getPopularCountries();
-                setPopularCo(countries);
-
-                const confederations = await federationService.getConfederationTabs();
+                const confederations = await federationService.getConfederationTabs('Continental');
                 setConfeds(confederations)
-
+                setSelectedTab(confederations[0])
             } catch (error) {
                 console.error(error);
             }
         }
 
-        if(side === 'left' && popularCo.length === 0){
+        if(mode === 'search' && countryList.length === 0){
             fetchPopular()
         }
 
-    }, [side, popularCo.length])
+    }, [mode, countryList.length])
+
+    useEffect(() => {
+        const fetchCountries = async () => {
+            try {
+                let list:any;
+                switch(selectedTab?.toLowerCase()){
+                    case 'popular':
+                        list = await countryService.getPopularCountries();
+                        break;
+                    case 'all':
+                        list = await countryService.getByConfederation('');
+                        break;
+                    default:
+                        list = await countryService.getByConfederation(selectedTab!);
+                        break;
+                }
+
+                setCountryList(list);
+            } catch (error) {
+                console.error(error)
+            }
+        }
+        if(selectedTab){
+            fetchCountries()
+        }
+    }, [selectedTab])
+
+    const handleCountryClick = (country: Country) => {
+        setSelectedCountry(country)
+        const url = country.name.toLocaleLowerCase()
+        navigate(`/search/${url}`)
+    }
 
 	
     const leagues = [
@@ -41,8 +74,8 @@ function Search( {side}: {side: 'left' | 'right'} ){
 	];
 
     return(
-        <div>
-            {(side === 'left' || !side) &&
+        <>
+            {(mode === 'search' || !mode) &&
             (
                 <div className={styles.dashboard}>
                     <aside className={styles.sidebar}>
@@ -65,20 +98,25 @@ function Search( {side}: {side: 'left' | 'right'} ){
 					</aside>
 
                     <div className={styles.nationsContainer}>
-                        <h1>Popular Countries</h1>
+                        {/* <h1>Popular Countries</h1>
                         <div className={styles.popularGrid}>
                             {popularCo.map(co => (
                                 <li key={co.name} className={styles.nationItem} onClick={() => setSelectedCountry(co)}>
                                     <img src={countryService.getFlag(co.code)} width={50}/>
-                                    {/* {co.name.toUpperCase()} */}
                                 </li>
                             ))}
                             <li key={'search'} className={styles.searchIcon}>
                                 <i className={"fa-solid fa-magnifying-glass"}></i>
-                                {/* {co.name.toUpperCase()} */}
                             </li>
-                        </div>
+                        </div> */}
 
+                        {/* <h1>Full List</h1> */}
+                        <div className={styles.tabs}>
+                            {confeds.map(fed => (
+                                <button className={`${styles.tab} ${selectedTab === fed ? styles.active : ''}`} onClick={() => setSelectedTab(fed)}>{fed}</button>
+                            ))}
+                        </div>
+                        
                         <div className={styles.searchWrapper}>
                             <input
                                 type="text"
@@ -88,16 +126,10 @@ function Search( {side}: {side: 'left' | 'right'} ){
                                 className={styles.searchInput}
                             />
                         </div>
-                        <h1>Full List</h1>
-                        <div className='tabs'>
-                            {confeds.map(fed => (
-                                <button>{fed}</button>
 
-                            ))}
-                        </div>
                         <nav className={styles.nationList}>
-                            {popularCo.map(co => (
-                                <li key={co.name} className={styles.nationItem}>
+                            {countryList.map(co => (
+                                <li key={co.name} className={styles.nationItem} onClick={() => handleCountryClick(co)}>
                                     <img src={countryService.getFlag(co.code)} width={50}/>
                                     {co.name.toUpperCase()}
                                 </li>
@@ -107,12 +139,18 @@ function Search( {side}: {side: 'left' | 'right'} ){
                 </div>
             )}
 
-            {(side === 'right' || !side) && (
+            {mode === 'country' && (
                 <div className={styles.dashboard_2}>
                     <CountryData/>
                 </div>
             )}
-        </div>
+
+            {mode === 'tournament' && (
+                <div className={styles.dashboard_2}>
+                    <TournamentData mode={'compact'}/>
+                </div>
+            )}
+        </>
     )
 }
 

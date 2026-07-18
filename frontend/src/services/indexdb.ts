@@ -16,6 +16,11 @@ export interface Federation{
     displayOrder: number
 }
 
+export interface Tournament{
+    id: string,
+    name: string
+}
+
 export class IDXDatabase extends Dexie {
     countries!: Table<Country>;
     countryDetails!: Table<any>;
@@ -25,7 +30,7 @@ export class IDXDatabase extends Dexie {
         super('FootrecoDB');
 
         this.version(1).stores({
-            countries: 'id, code, confederation',
+            countries: 'id, name, code, confederation',
             countryDetails: 'id, timestamp',
             federations: 'displayOrder, acronym, type'
         })

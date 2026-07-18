@@ -1,6 +1,25 @@
 import { db, apiUrl, type Country, type Federation } from "./indexdb";
 
 export const dataLoaderService = {
+    async isDbAvailable(): Promise<boolean> {
+        try {
+            if (!window.indexedDB) return false;
+            
+            // Test opening a connection to ensure it isn't blocked by privacy settings
+            const dbName = "availability_test";
+            const req = window.indexedDB.open(dbName);
+            
+            return new Promise((resolve) => {
+                req.onsuccess = () => {
+                    window.indexedDB.deleteDatabase(dbName);
+                    resolve(true);
+                };
+                req.onerror = () => resolve(false);
+            });
+        } catch {
+            return false;
+        }
+    },
 
     async initializeCache() {
         const countries = await db.countries.count();

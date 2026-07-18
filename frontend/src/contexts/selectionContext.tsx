@@ -1,11 +1,15 @@
 import { createContext, useState, useContext } from "react";
-import type { Country } from "../services/indexdb";
+import type { Country, Tournament } from "../services/indexdb";
 
 interface SelectionContextType {
   selectedFed: string | null;
   setSelectedFed: (fed: string | null) => void;
-  selectedCountry: Country | null; // Puedes tiparlo con tu interfaz de Country
+  selectedCountry: Country | null;
   setSelectedCountry: (country: Country | null) => void;
+  selectedTournament: Tournament | null;
+  setSelectedTournament: (tournament: Tournament | null) => void;
+  selectedMatch: any | null;
+  setSelectedMatch: (match: any | null) => void
 }
 
 const SelectionContext = createContext<SelectionContextType | undefined>(undefined);
@@ -13,9 +17,11 @@ const SelectionContext = createContext<SelectionContextType | undefined>(undefin
 export const SelectionProvider = ({ children }: any) => {
     const [selectedFed, setSelectedFed] = useState<string | null>(null);
     const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
+    const [selectedTournament, setSelectedTournament] = useState<Tournament | null>(null)
+    const [selectedMatch, setSelectedMatch] = useState<any>(null)
 
     return (
-        <SelectionContext.Provider value={{  selectedFed, setSelectedFed, selectedCountry, setSelectedCountry}}>
+        <SelectionContext.Provider value={{  selectedFed, setSelectedFed, selectedCountry, setSelectedCountry, selectedTournament, setSelectedTournament, selectedMatch, setSelectedMatch}}>
             {children}
         </SelectionContext.Provider>
     );

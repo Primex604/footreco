@@ -1,0 +1,218 @@
+.container {
+    background-color: #1e293b;
+    height: 88.5vh;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    .countryHeader {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+}
+
+.tabs {
+    display: flex;
+    flex-wrap: wrap;
+    // background-color: #111b29; /* Dark background matching your app */
+    padding-top: 8px;
+    border-bottom: 2px solid #202e43;
+
+    .tab {
+        background-color: #1a2636;
+        /* Slightly lighter than container */
+        color: #a0aec0;
+        /* Muted text color for inactive tabs */
+        padding: 10px 16px;
+        font-size: 12px;
+        font-weight: bold;
+        border: none;
+        border-radius: 6px 6px 0 0;
+        /* Rounds only the top corners */
+        cursor: pointer;
+        transition: background 0.2s ease;
+    }
+
+    :hover {
+        background-color: #243449;
+        color: #ffffff;
+    }
+
+    /* The active/currently viewed tab */
+    .active {
+        background-color: #202e43;
+        /* Matches the content area background */
+        color: #ffffff;
+        /* Bright white text */
+        border-bottom: 2px solid #007bff;
+        /* Optional: Blue accent line underneath */
+    }
+}
+
+.groupTabs {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    /* 6 equal columns */
+    gap: 8px;
+    /* Consistent spacing */
+    margin: 12px 0;
+
+    .groupTabItem {
+        background-color: #243042;
+        /* Subtle dark container variant */
+        color: #ffffff;
+        padding: 6px 12px;
+        text-align: center;
+        border-radius: 4px;
+        font-size: 13px;
+        text-decoration: none;
+    }
+
+    :hover {
+        background-color: #455c7d;
+    }
+
+    .groupTabItem.active {
+        background-color: #3182ce;
+        /* Clear indicator color */
+        font-weight: bold;
+    }
+}
+
+.matchRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr 60px 1fr 30px 60px;
+    align-items: center;
+    /* Keeps things vertically centered */
+    justify-items: center;
+    /* Add this to center things horizontally */
+    // padding: 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 0.95rem;
+
+    .scoreBox {
+        display: flex;
+        flex-direction: column;
+        font-weight: 900;
+        background: #1e293b;
+        border-radius: 2px;
+    }
+
+    .schedule {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .time {
+        color: #64748b;
+        font-size: 0.8rem;
+    }
+
+    .score {
+        font-weight: 900;
+        background: #1e293b;
+        border-radius: 2px;
+    }
+
+    .placeholder {
+        color: gray;
+    }
+}
+
+/* Container adjustments to match Wikipedia typography */
+.footTable {
+    width: 100%;
+    font-family: sans-serif;
+    font-size: 14px;
+    background-color: #ffffff;
+    color: #202122;
+    border-collapse: collapse;
+    /* Merges double borders into clean single lines */
+    margin: 1em 0;
+
+    .qualySpot {
+        background-color: #ccffcc;
+    }
+
+    .possibleBestThird {
+        background-color: #cce6ff;
+    }
+
+    th {
+        background-color: #eaecf0;
+        /* Classic Wikipedia light gray header */
+        border: 1px solid #a2a9b1;
+        /* Balanced gray border weight */
+        padding: 0.4em 0.7em;
+        font-weight: bold;
+        text-align: center;
+    }
+
+    td {
+        border: 1px solid #a2a9b1;
+        padding: 0.4em 0.7em;
+        text-align: center;
+        /* Center-aligns match stats by default */
+    }
+
+    td.pts {
+        font-weight: bold;
+    }
+
+    tbody tr:hover {
+        background-color: #eaf3ff;
+    }
+
+    tr.qualify-next-round {
+        background-color: #ccffcc;
+    }
+
+    tfoot td {
+        background-color: #eaecf0;
+        /* Matches header style color */
+        border: 1px solid #a2a9b1;
+        padding: 0.4em 0.7em;
+        text-align: center;
+        /* Centers the '>>' text */
+        font-weight: bold;
+    }
+
+    .expandableFooter {
+        padding: 0 !important;
+        /* Removes cell padding so content goes edge-to-edge */
+        background-color: #eaecf0;
+        border: 1px solid #a2a9b1;
+    }
+
+    /* The toggle button bar */
+    .footerToggle {
+        padding: 0.6em;
+        text-align: center;
+        font-weight: bold;
+        cursor: pointer;
+        list-style: none;
+        /* Removes the default browser arrow chrome */
+        user-select: none;
+        color: #202122;
+    }
+
+    .footerToggle::after {
+        content: " ➔";
+        display: inline-block;
+        transition: transform 0.2s ease;
+    }
+
+    details[open] .footerToggle::after {
+        transform: rotate(90deg);
+    }
+
+    .matchesContainer {
+        background-color: #1a2332;
+        /* Match your app background color */
+        color: #ffffff;
+        padding: 10px;
+        border-top: 1px solid #a2a9b1;
+    }
+}

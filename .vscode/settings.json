@@ -9,5 +9,8 @@
             }
         }
     ]
+    },
+    "files.associations": {
+        "*.svg": "default"
     }
 }

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "npx tsx watch api/index.ts",
+    "dev": "npx tsx watch --ignore=*.db --ignore=*.db-shm --ignore=*.db-wal api/index.ts",
     "start": "npx tsx api/index.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

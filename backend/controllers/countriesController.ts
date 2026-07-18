@@ -2,6 +2,43 @@ import { Request, Response } from "express";
 import { client } from '../lib/turso';
 import { uuidv7 } from "uuidv7";
 
+// SELECT 
+//   tsc.season_id,
+//   tsc.szn_label,
+//   (SELECT
+//     json_group_array(json_object
+//     (
+//       'name', tst.name,
+//       'stage_order', tst.stage_order,
+//       'pts_per_win', tst.pts_win,
+//       'pts_per_draw', tst.pts_draw,
+//       'format', tst.format_type,
+//       'previous_stage', prev_st.name,
+//       'groups', CASE WHEN tst.format_type = 'groups' 
+//         THEN 
+//         (
+//           SELECT
+//             json_group_array(json_object
+//               (
+//                 'name', tgr.name,
+//                 'team_count', tgr.teams_count
+//               )
+//             )
+//           FROM tournament_groups tgr
+//           WHERE tgr.stage_id = tst.id
+//         )
+//         ELSE NULL
+//         END
+//     )
+//   )
+//   FROM tournament_stages tst
+//   LEFT JOIN tournament_stages prev_st ON prev_st.id = tst.inherits_from_stage_id
+//   WHERE tst.config_id = tsc.id
+// ) AS stages
+// FROM tournaments tour
+//   JOIN tournament_szn_config tsc ON tour.id = tsc.tournament_id
+// WHERE tour.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01'
+
 export const fetchActiveCountries = async (req: Request, res: Response) => {
     const query = `
         SELECT
@@ -11,11 +48,10 @@ export const fetchActiveCountries = async (req: Request, res: Response) => {
             fed.acronym as confederation
         FROM 
             countries co
-            INNER JOIN federation_members fm ON fm.country_id = co.id
-            INNER JOIN federations fed ON fed.id = fm.federation_id
+            LEFT JOIN federation_members fm ON fm.country_id = co.id
+            LEFT JOIN federations fed ON fed.id = fm.federation_id
         WHERE
             co.is_defunct = 0 
-            AND co.iso_code != 'un' 
             AND fm.left_year IS NULL;
     `
     
@@ -84,9 +120,12 @@ export const createCountry = async (req: Request, res: Response) => {
 
 export const getPopularCountriesData = async (req: Request, res: Response) => {
     try {
+        const countryCodes = req.body.codes;
         const userCountryCode = mapVercelToCode(req)
-        const popularCountriesCode = ['un', 'gb-eng', 'es', 'it', 'de', 'fr', 'be', 'br', 'ar', 'sa', 'us']
-        let countryCodes = [...popularCountriesCode];
+
+        if (!countryCodes || !Array.isArray(countryCodes)) {
+            return res.status(400).json({ error: 'Invalid or missing country codes array' });
+        }
 
         // 2. If the user's country isn't already in the list, substitute Belgium
         if (!countryCodes.includes(userCountryCode)) {

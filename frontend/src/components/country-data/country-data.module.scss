@@ -1,21 +1,60 @@
 .container{
+    background-color: #1e293b;
+    height: 88.5vh;
+    padding: 15px;
     display: flex;
     flex-direction: column;
+    align-items: center;
+
+    .countryHeader{
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
 }
 
 .ranking_grid{
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr; // Estilo SofaScore
-    gap: 1px;
-    background-color: gray;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
     color: #f8fafc;
 }
 
 .rank_card{
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
     background-color: darkgray;
     border-radius: 25px;
+
+    .logoWrapper{
+        width: 180px;  /* Set your desired maximum visual width */
+        height: 180px; /* Set your desired maximum visual height */
+        display: flex;
+        align-items: center;
+        overflow: clip;
+        justify-content: center;
+    }
+    .fifaLogo {
+        width: 120%;        /* Push past 100% to cancel out the empty space padding */
+        height: 120%;
+        transform: scale(1.2); /* Alternative way to scale up the raw artwork size */
+        object-fit: contain;
+    }
+    .rankLogo {
+        width: 80%;
+        height: 80%;
+        object-fit: contain;
+    }
+    .rankData {
+        display: flex;
+        flex-direction: column;
+
+        .rankNumber{
+            font-size: 50px;
+            color: red;
+        }
+    }
 
     > span{
         border-bottom: 1px solid black;
@@ -23,5 +62,38 @@
 
     :nth-child(2){
         font-size: 25px;
+    }
+}
+.listContainer{
+    border: 1px solid black;
+}
+.nationList {
+    list-style: none;
+    padding: 10px;
+    margin-top: 1rem;
+    max-height: 60vh; // Allows scrolling if there are many countries (like UEFA)
+    overflow-y: auto;
+
+    .nationItem {
+        padding: 12px 0;
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #efefef;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        display: flex;
+        align-items: center;
+        transition: color 0.2s;
+
+        &:hover {
+            color: #00ff85; // FIFA Green accent
+            cursor: pointer;
+        }
+
+        img{
+            margin-right: 15px;
+            border: 2px solid gold;
+            border-radius: 50px;
+            object-fit: cover;
+        }
     }
 }

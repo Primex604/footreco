@@ -1,0 +1,127 @@
+.mainContainer{
+    padding: 0 30px;
+    overflow: auto;
+}
+
+.mainTacticalLayout {
+    display: flex;
+    align-items: flex-start;      // Centers the pitch vertically relative to panels
+    justify-content: center;  // Centers the entire block on the screen
+    gap: 20px;                // Creates a clean gap between the pitch and the side panels
+    width: 100%;
+    max-width: 1200px;        // Limits overall dashboard width on desktop
+    margin: 0 auto;
+}
+
+.boardWrapper {
+    position: relative;
+    width: 45%;               // Force the pitch to only take up 45% of the screen width
+    max-width: 450px;         // Prevents the pitch from getting too large on huge monitors
+    flex-shrink: 0;           // Prevents the pitch from collapsing
+    overflow: hidden;
+
+    .pitch {
+        display: block;
+        width: 100%;          // Automatically shrinks to fit the new 45% container size
+        height: auto;
+    }
+
+    .playersLayer {
+        position: absolute;
+        top: 3.5%;
+        bottom: 3.5%;
+        left: 6.8%;
+        right: 6.8%;
+        pointer-events: none;
+    }
+
+    .playerAnchor {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        pointer-events: auto;
+    }
+
+    .playerContainer {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        cursor: pointer;
+    }
+
+    .playerCircle {
+        width: 30px;
+        height: 30px;
+        font-size: small;
+        color: #ffffff;
+        border: 2px solid #ffffff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+    .home{
+        background-color: #dc2626; // Red
+    }
+    .away{
+        background-color: blue; // Red
+    }
+
+    .playerName {
+        margin-top: 4px;
+        background-color: rgba(0, 0, 0, 0.8);
+        color: #ffffff;
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        white-space: nowrap; // Keeps names on one line
+    }
+}
+
+.sidePanel {
+    flex: 1;                  // Allows side columns to grow and fill remaining space equally
+    min-width: 150px;         // Ensures there is always enough room for player circles/names
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;                // Spacing between the players listed on the side
+    background-color: rgba(255, 255, 255, 0.05); // Optional: subtle panel box
+    padding: 16px;
+    border-radius: 8px;
+    font-size: small;
+
+    .teamHeader{
+        display: flex;
+        flex-direction: row;
+    }
+
+    .playerCircle {
+        width: 30px;
+        height: 30px;
+        font-size: small;
+        background-color: #dc2626; // Red
+        color: #ffffff;
+        border: 2px solid #ffffff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+    .home{
+        background-color: #dc2626;
+    }
+    .away{
+        border: 2px solid blue;
+        // background-color: blue;
+    }
+}
+
+.playerData{
+    display: flex;
+    align-content: center;
+    justify-content: space-between;
+    color: white;
+}

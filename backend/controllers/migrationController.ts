@@ -69,3 +69,25 @@ export const migrateTournaments = async (req: Request, res: Response) => {
         res.status(500).json({ error: error.message });
     }
 };
+
+export const migrateMatches = async (req: Request, res: Response) => {
+    const { rows } = await client.execute("SELECT id FROM matches WHERE public_id IS NULL");
+
+    if (rows.length === 0) return res.json({ message: "Nothing to migrate" });
+
+    // Preparamos todas las sentencias en un solo arreglo
+    const statements = rows.map(row => ({
+        sql: "UPDATE matches SET public_id = ? WHERE id = ?",
+        args: [uuidv7(), row.id]
+    }));
+
+    try {
+        // Ejecutamos todo en una sola transacción atómica
+        await client.batch(statements, "write");
+
+        console.log(`Migration complete! Updated ${rows.length} records.`);
+        res.json({ success: true, updated: rows.length });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message });
+    }
+};

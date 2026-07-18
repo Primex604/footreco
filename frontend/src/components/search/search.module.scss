@@ -23,6 +23,7 @@ $border-color: rgba(255, 255, 255, 0.1);
     background: #1e293b; // Color de las líneas divisorias
     min-height: calc(100vh - 64px);
     color: #f8fafc;
+    overflow-y: auto;
 
 
     // 👁️ Activador de perspectiva 3D para el efecto libro
@@ -65,6 +66,36 @@ $border-color: rgba(255, 255, 255, 0.1);
 
 .nationsContainer{
     align-items: center;
+}
+
+.tabs{
+    display: flex;
+    flex-wrap: wrap;
+    // background-color: #111b29; /* Dark background matching your app */
+    padding-top: 8px;
+    border-bottom: 2px solid #202e43;
+
+    .tab{
+        background-color: #1a2636; /* Slightly lighter than container */
+        color: #a0aec0; /* Muted text color for inactive tabs */
+        padding: 10px 16px;
+        font-size: 12px;
+        font-weight: bold;
+        border: none;
+        border-radius: 6px 6px 0 0; /* Rounds only the top corners */
+        cursor: pointer;
+        transition: background 0.2s ease;
+    }:hover {
+        background-color: #243449;
+        color: #ffffff;
+    }
+
+        /* The active/currently viewed tab */
+    .active {
+        background-color: #202e43; /* Matches the content area background */
+        color: #ffffff; /* Bright white text */
+        border-bottom: 2px solid #007bff; /* Optional: Blue accent line underneath */
+    }
 }
 
 .leagueSection {

@@ -6,6 +6,6 @@ const router = Router()
 
 router.get('/allActive', CountriesController.fetchActiveCountries)
 router.get('/:id/details', validateIdV7, CountriesController.getCountryDetail)
-router.get('/popular', CountriesController.getPopularCountriesData)
+router.post('/popular', CountriesController.getPopularCountriesData)
 
 export default router;
