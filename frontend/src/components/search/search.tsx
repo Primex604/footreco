@@ -16,12 +16,21 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 	const [search, setSearch] = useState('');
     const navigate = useNavigate()
 
+    //HARDCODED VARIABLES FOR LIMITED DATA DISPLAY
+    const availableConfs = ['POPULAR', 'ALL']
+
     useEffect(() => {
         const fetchPopular = async () => {
             try {
                 const confederations = await federationService.getConfederationTabs('Continental');
-                setConfeds(confederations)
-                setSelectedTab(confederations[0])
+
+                //HARDCODED LIMIT
+                const filteredConfeds = confederations.filter(confed => 
+                    availableConfs.includes(confed.toUpperCase())
+                );
+
+                setConfeds(filteredConfeds) //setConfeds(confederations)
+                setSelectedTab(filteredConfeds[0]) //setSelectedTab(confederations[0])
             } catch (error) {
                 console.error(error);
             }
@@ -49,7 +58,14 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
                         break;
                 }
 
-                setCountryList(list);
+                //HARDCODED LIMIT
+                const availableDataSources = ['INTERNATIONAL']; // Expand this later if you add data
+
+                const filteredCountries = list.filter((country:any) => 
+                    availableDataSources.includes(country.name.toUpperCase())
+                );
+
+                setCountryList(filteredCountries); //setCountryList(list);
             } catch (error) {
                 console.error(error)
             }

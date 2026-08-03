@@ -95,6 +95,7 @@ export const getMatchdetail = async (req: Request, res: Response) => {
 				LEFT JOIN teams team_h ON team_h.id = m.home_team_id
 				LEFT JOIN players pl_h ON pl_h.id = ms.player_id
 			WHERE ms.team_id = m.home_team_id
+            AND m.public_id = ?
 		),
 
         away_squad AS (
@@ -115,12 +116,21 @@ export const getMatchdetail = async (req: Request, res: Response) => {
 				LEFT JOIN teams team_a ON team_a.id = m.away_team_id
 				LEFT JOIN players pl_a ON pl_a.id = ms.player_id
 			WHERE ms.team_id = m.away_team_id
+            AND m.public_id = ?
         )
                 
         SELECT 
             mat.public_id,
             home_t.short_name AS home_team,
             away_t.short_name AS away_team,
+            CASE 
+                WHEN home_t.is_national_team = 1 THEN co_h.iso_code
+                ELSE null
+            END as home_badge,
+            CASE 
+                WHEN away_t.is_national_team = 1 THEN co_a.iso_code
+                ELSE null
+            END as away_badge,
             mat.matchdate,
             mat.stage_match_number,
             mat.home_score,
@@ -144,6 +154,8 @@ export const getMatchdetail = async (req: Request, res: Response) => {
             LEFT JOIN match_events_grouped meg ON meg.match_id = mat.id
 			LEFT JOIN home_squad hsq ON hsq.match_id = mat.id
 			LEFT JOIN away_squad asq ON hsq.match_id = mat.id
+            LEFT JOIN countries co_h ON co_h.id = home_t.country_id
+            LEFT JOIN countries co_a ON co_a.id = away_t.country_id
             LEFT JOIN formation_presets fp_h ON fp_h.formation = mat.home_formation
             LEFT JOIN formation_presets fp_a ON fp_a.formation = mat.away_formation
         WHERE 
@@ -152,7 +164,7 @@ export const getMatchdetail = async (req: Request, res: Response) => {
 
     const result = await client.execute({
         sql: query,
-        args: [id as string]
+        args: [id as string, id as string, id as string]
     })
 
     try {

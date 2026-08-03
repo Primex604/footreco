@@ -53,7 +53,7 @@
 
 .groupTabs {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(var(--grid-cols, 4), 1fr); 
     /* 6 equal columns */
     gap: 8px;
     /* Consistent spacing */
@@ -78,6 +78,10 @@
         background-color: #3182ce;
         /* Clear indicator color */
         font-weight: bold;
+    }
+
+    .active{
+        background-color: #455c7d;
     }
 }
 

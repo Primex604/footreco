@@ -19,22 +19,60 @@ export const tournamentService = {
         }
     },
 
+    async getTournamentSeasons(tournamentId: string){
+        const response = await fetch(`${apiUrl}/tournaments/${tournamentId}/seasons`)
+
+        return response.json()
+    },
+
+    async getSeasonData(tournamentId: string, season?: number){
+        // console.log(season)
+        if(season === undefined) return this.getLatestSeason(tournamentId)
+
+        const body = {season: season}
+        const response = await fetch(`${apiUrl}/tournaments/${tournamentId}/details`,  {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(body)
+            })
+
+        return response.json()
+    },
+
     async getLatestSeason(tournamentId: string){
         const response = await fetch(`${apiUrl}/tournaments/${tournamentId}/latest`)
 
         return response.json()
     },
 
+    tiebreakSort(rules: any, a:any, b:any, matches: any){
+        // console.log(rules)
+        // console.log(matches)
+        const sorters: Record<string, (a: any, b: any) => number> = {
+            'points': (a, b) => b.points - a.points,
+            'goal_difference': (a, b) => b.goalDifference - a.goalDifference,
+            'goals_for': (a, b) => b.goalsFor - a.goalsFor,
+            //'goals_for': '',
+            //'disciplinary': '',
+        };
+    },
+
     hasThirdSpotQualification(rules: any, groupData: any){
         if(rules){
-            const thirdPlaceRules = rules.format.advancement.best_third_placed
+            const thirdPlaceRules = rules.format.group_stage_rules
+            const tiebreakers = thirdPlaceRules.tiebreakers
 
-            if(thirdPlaceRules.enabled){
+            // console.log(tiebreakers)
+
+            if(thirdPlaceRules.best_third_places){
                 let thirdPlacedTeams:any = []
                 const thirdPlaceIndex = 2
 
 
                 groupData.map((data: any) => {
+                    // console.log(data)
                     const standings = ({
                         ...data.standings[thirdPlaceIndex],
                         group: data.name.replace('Group ', '')
@@ -42,6 +80,7 @@ export const tournamentService = {
                     thirdPlacedTeams.push(standings)
                 })
                 thirdPlacedTeams.sort((a:any, b:any) => {
+                    const test = this.tiebreakSort(thirdPlaceRules, a, b, groupData)
                     if (b.points !== a.points) {
                         return b.points - a.points;
                     }
@@ -54,7 +93,7 @@ export const tournamentService = {
                     // 3. If goal differences are also equal, sort by goals for (descending)
                     return b.goalsFor - a.goalsFor;
                 })
-                return {enabled: true, spots: thirdPlaceRules.count_to_advance, teams: thirdPlacedTeams}
+                return {enabled: true, spots: thirdPlaceRules.best_third_advance, teams: thirdPlacedTeams}
             }
         }
 

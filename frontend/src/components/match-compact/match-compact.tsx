@@ -88,10 +88,12 @@ const TeamLineup: React.FC<any> = ({ squad, filterTerm, events }) => {
 const TeamPanel: React.FC<any> = ({data, side}) => {
     const team = side === home ? data.home_team : data.away_team
     const squad = side === home ? data.home_squad : data.away_squad
+    const formation = side === home ? data.home_formation : data.away_formation
 
     return(
          <div className={styles.sidePanel}>
             <h2>{team}</h2>
+            <h3>{formation}</h3>
             <p>Starters</p>
             <TeamLineup squad={squad} filterTerm={'starter'} events={data.events} />
             <hr /><p>Subs</p>

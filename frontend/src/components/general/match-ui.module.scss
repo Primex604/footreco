@@ -26,8 +26,19 @@
     }
 }
 
+.match{
+    border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+    padding: 10px 0;
 
+    summary{
+        list-style: none;
+    }
+    summary::-webkit-details-marker{
+        display: none;
+    }
+}
 .matchRow {
+    width: 100%;
     display: grid;
     grid-template-columns: 1fr 1fr 60px 1fr 30px 60px;
     align-items: center;
@@ -65,6 +76,37 @@
     .placeholder {
         color: gray;
     }
+
+    .team_badge{
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-rows: auto auto;
+        justify-items: center;
+        width: 100%;
+    }
+    .home{
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+
+        span{
+            margin-left: 10px;
+        }
+    }
+    .away{
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        
+        span{
+            margin-right: 10px;
+        }
+    }
+
+}
+.resultMessage{
+    font-size: 12px;
+    color: lightgray;
 }
 
 
@@ -101,7 +143,24 @@
         border: 1px solid #a2a9b1;
         padding: 0.4em 0.7em;
         text-align: center;
+        vertical-align: middle;
         /* Center-aligns match stats by default */
+    }
+
+    td.team{
+        text-align: left;
+
+        .teamRow{
+            display: flex;
+            align-items: center;
+        }
+
+        img{
+            margin: 0px 50px 0 10px;
+            border: 2px solid #5C4033;
+            padding: 2px;
+            border-radius: 50px;
+        }
     }
 
     td.pts {
@@ -161,5 +220,9 @@
         color: #ffffff;
         padding: 10px;
         border-top: 1px solid #a2a9b1;
+    }
+
+    .separator{
+        border-bottom: 4px solid #1a365d !important;
     }
 }

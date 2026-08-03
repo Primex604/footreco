@@ -1,10 +1,12 @@
 import type React from 'react';
 import styles from './match-ui.module.scss';
 import { useSelection } from '../../contexts/selectionContext';
+import { CircleFlag } from 'react-circle-flags';
 
 export interface TableProps{
     matches: [] | null,
     standings: [] | null
+    rules: any | null
 }
 
 export interface MatchDataProps{
@@ -30,12 +32,14 @@ export interface Match{
     match_id: string | null,
     match_number: number | null,
     group: string | null,
+    home_badge: string | null,
     home_team: string | null,
     home_alt: string | null,
     home_score: number | null,
     home_extra: number | null,
     home_pens: number | null,
     away_team: string | null,
+    away_badge: string | null,
     away_alt: string | null,
     away_score: number | null,
     away_extra: number | null,
@@ -68,6 +72,17 @@ export const MatchEvents: React.FC<EventProps> = ({events, mode}) => {
     )
 }
 
+export const renderTeamBadge = (url: string | null, natTeam: boolean, size: number) => {
+    if(natTeam && url){
+        return (
+            <CircleFlag countryCode={url} height={size} width={size}/>
+        )
+    }
+    else{
+        return null
+    }
+}
+
 export const renderIcon = (eventData: EventData, skipTime?: boolean ) => {
     const eventIcons: Record<string, Record<string, string> | string> = {
         'Goal': '⚽',
@@ -95,53 +110,125 @@ export const renderIcon = (eventData: EventData, skipTime?: boolean ) => {
     return `${icon} ${!skipTime ? eventData.time : ''}`;
 }
 
-export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
-    const matchDate = new Date(match.matchdate!)
+export const CalendarIcon: React.FC<any> = ({matchDate}) => {
     
-    const dayStr = matchDate.toLocaleDateString(navigator.language, {
-        day: '2-digit', month: 'short', year: '2-digit'
+    const day = matchDate.toLocaleDateString(navigator.language, {
+        day: '2-digit'
+    });
+    const month = matchDate.toLocaleDateString(navigator.language, {
+        month: 'short'
+    });
+    const year = matchDate.toLocaleDateString(navigator.language, {
+        year: '2-digit'
     });
     
     const timeStr = matchDate.toLocaleTimeString(navigator.language, {
         hour: '2-digit', minute: '2-digit', hour12: false
     });
+
+    return(
+        <a rel="bookmark">
+            <abbr title="April">{month}</abbr> {day}<sup></sup> <abbr>{year}</abbr>
+            <sub>{timeStr}</sub>
+        </a>
+    )
+}
+
+
+const getResultMessage = (match: any) => {
+    const results: Record<string, string> = {
+        'home_r': `${match.home_team} won on regular time`,
+        'away_r': `${match.away_team} won on regular time`,
+        'home_ex': `${match.home_team} won on extra time`,
+        'away_ex': `${match.away_team} won on extra time`,
+        'home_p': `${match.home_team} won on penalties ${match.home_pens}-${match.away_pens}`,
+        'away_p': `${match.away_team} won on penalties ${match.away_pens}-${match.home_pens}`,
+        'tie': `Tied on regular time`,
+    }
+
+    if(match.home_score !== null && match.away_score !== null){
+        if(match.home_score > match.away_score){
+            return results['home_r']
+        }
+        else if(match.home_score < match.away_score){
+            return results['away_r']
+        }
+        else{
+            if(match.home_extra !== null && match.away_extra !== null){
+                if(match.home_extra > match.away_extra){
+                    return results['home_ex']
+                }
+                else if(match.home_score < match.away_score){
+                    return results['away_ex']
+                }
+                else{
+                    if(match.home_pens! > match.away_pens!){
+                        return results['home_p']
+                    }
+                    else if(match.home_pens! < match.away_pens!){
+                        return results['away_p']
+                    }
+                }
+            } else {
+                return results['tie']
+            }
+        }
+    }
+
+    return ''
+}
+
+
+export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
+    const matchDate = new Date(match.matchdate!)
+
+    const resultMessage = getResultMessage(match)
     
     const home_agg = match.home_score === null ? null : match.home_extra === null ? match.home_score : match.home_score + match.home_extra
     const away_agg = match.away_score === null ? null : match.away_extra === null ? match.away_score : match.away_score + match.away_extra
 
-    console.log(isHeader)
     if(isHeader){
         return(
-            <div className={styles.headerRow}>
-                <img />
-                <h2 className={styles.team}>{match.home_team}</h2>
+            <>
+                <div className={styles.headerRow}>
+                    {renderTeamBadge(match.home_badge, true, 30)}
+                    <h2 className={styles.team}>{match.home_team}</h2>
+                    <span className={styles.score}>
+                        {home_agg != null ? home_agg : ' '} - {away_agg != null ? away_agg : ' '}
+                        {match.home_pens !== null && match.away_pens !== null && (
+                            <span className={styles.score}>({match.home_pens})  ({match.away_pens})</span>
+                        )}
+                    </span>
+                    <h2 className={styles.team}>{match.away_team}</h2>
+                    {renderTeamBadge(match.away_badge, true, 30)}
+                </div>
+            </>
+        )
+    }
+
+    return(
+        <>
+            <div className={styles.matchRow}>
+                <div className={styles.schedule}>
+                    {/* <CalendarIcon matchDate={matchDate} /> */}
+                </div>
+                <div className={`${styles.team_badge} ${styles.home}`}>
+                    {renderTeamBadge(match.home_badge, true, 30)}
+                    <span className={styles.team}>{match.home_team}</span>
+                </div>
                 <span className={styles.score}>
                     {home_agg != null ? home_agg : ' '} - {away_agg != null ? away_agg : ' '}
                     {match.home_pens !== null && match.away_pens !== null && (
                         <span className={styles.score}>({match.home_pens})  ({match.away_pens})</span>
                     )}
                 </span>
-                <h2 className={styles.team}>{match.away_team}</h2>
-                <img />
+                <div className={`${styles.team_badge} ${styles.away}`}>
+                    <span className={styles.team}>{match.away_team}</span>
+                    {renderTeamBadge(match.away_badge, true, 30)}
+                </div>
             </div>
-        )
-    }
-
-    return(
-        <div className={styles.matchRow}>
-            <div className={styles.schedule}>
-                <span className={styles.team}>{dayStr}</span>
-                <span className={styles.team}>{timeStr}</span>
-            </div>
-            <span className={styles.team}>{match.home_team}</span>
-            <span className={styles.score}>
-                {home_agg != null ? home_agg : ' '} - {away_agg != null ? away_agg : ' '}
-                {match.home_pens !== null && match.away_pens !== null && (
-                    <span className={styles.score}>({match.home_pens})  ({match.away_pens})</span>
-                )}
-            </span>
-            <span className={styles.team}>{match.away_team}</span>
-        </div>
+            <span className={styles.resultMessage}>{resultMessage}</span>
+        </>
     )
 }
 
@@ -149,70 +236,117 @@ export const MatchData: React.FC<MatchDataProps> = ({match}) => {
     const { setSelectedMatch } = useSelection()
 
     return (
-        <details>
-            <summary>
-                <MatchScoreLine match={match} />
-            </summary>
-            <div>
-                <p>Match Events</p>
-                {match.events.map((data:EventData) => {
-                    if(data.event !== 'Goal' && data.event !== 'Disciplinary Card') return null
+        <div className={styles.match}>
+            <details>
+                <summary>
+                    <MatchScoreLine match={match} />
+                </summary>
+                <div>
+                    <p>Match Events</p>
+                    {match.events.map((data:EventData, idx: number) => {
+                        if(data.event !== 'Goal' && data.event !== 'Disciplinary Card') return null
 
-                    return(
-                        <div className={styles.matchRow}>
-                            <div>{match.home_team === data.team ? renderIcon(data) : ''}</div>
-                            <div className="events-column home-events">
-                                {match.home_team == data.team && (
-                                    <p>{data.player_shortname}</p>
-                                )}
+                        return(
+                            <div key={idx} className={styles.matchRow}>
+                                <div>{match.home_team === data.team ? renderIcon(data) : ''}</div>
+                                <div className="events-column home-events">
+                                    {match.home_team == data.team && (
+                                        <p>{data.player_shortname}</p>
+                                    )}
+                                </div>
+                                <div className="match-meta-center"></div>
+                                <div className="events-column away-events">
+                                    {match.away_team == data.team && (
+                                        <p>{data.player_shortname}</p>
+                                    )}
+                                </div>
+                                <div>{match.away_team === data.team ? renderIcon(data) : ''}</div>
                             </div>
-                            <div className="match-meta-center"></div>
-                            <div className="events-column away-events">
-                                {match.away_team == data.team && (
-                                    <p>{data.player_shortname}</p>
-                                )}
-                            </div>
-                            <div>{match.away_team === data.team ? renderIcon(data) : ''}</div>
-                        </div>
-                    )
-                })}
-            </div>
-                <button onClick={() => setSelectedMatch(match.match_id)}>Full Detail</button>
-        </details>
+                        )
+                    })}
+                </div>
+                    <button onClick={() => setSelectedMatch(match.match_id)}>Full Detail</button>
+            </details>
+        </div>
     )
 }
 
-export const TournamentTable: React.FC<TableProps> = ({matches, standings}) => {
+export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules}) => {
+    const rulesType = (typeof rules === 'object' && rules !== null) ? 1 : typeof rules === 'number' ? 2 : 0
+    const tableRules = rules?.format?.group_stage_rules?.qualification_slots || []
+
+    const columns = [
+        { key: 'position', label: 'Pos', type: 1},
+        { key: 'group', label: 'Group', type: 2},
+        { key: 'team', label: 'Team', class: styles.team},
+        { key: 'points', label: 'Pts', class: styles.pts},
+        { key: 'played', label: 'Pld'},
+        { key: 'won', label: 'W'},
+        { key: 'drawn', label: 'D'},
+        { key: 'lost', label: 'L'},
+        { key: 'goalsFor', label: 'GF'},
+        { key: 'goalsAgainst', label: 'GA'},
+        { key: 'goalDifference', label: 'GD'},
+    ]
+
+    const eventIcons: Record<string, Record<string, string> | string> = {
+        'first-qualy': styles.qualySpot,
+        'second-qualy': styles.possibleBestThird
+    };
 
     return(
         <table className={styles.footTable}>
             <thead>
                 <tr>
-                    <th>Team</th>
-                    <th>Pts</th>
-                    <th>Pld</th>
-                    <th>W</th>
-                    <th>D</th>
-                    <th>L</th>
-                    <th>GF</th>
-                    <th>GA</th>
-                    <th>GD</th>
+                    {columns.map((col) => {
+                        if(col.type && col.type !== rulesType) return null
+
+                        return(
+                            <th key={col.key}>{col.label}</th>
+                        )
+                    })}
                 </tr>
             </thead>
             {standings && standings.length > 0 && (
             <tbody>
                 {standings.map((stand: any, index: number) => {
+                    const defaultStyle = 'first-qualy';
+                    let className = ''
+                    let firstCol = stand.group || null
+                    if(rulesType == 1){
+                        className = `${eventIcons[tableRules[index]?.color_class] || ''}`
+                        firstCol = index+1
+                    } else if(rulesType == 2 && index < rules){
+                        className = `${eventIcons[defaultStyle] || ''}`
+                    }
+
+                    const colData = (data:any) => {
+                        if(data.key === 'team'){
+                            return (
+                                <td key={data.key} className={data.class || ''}>
+                                    <div className={styles.teamRow}>
+                                        {renderTeamBadge(stand.badge, true, 20)}
+                                        {stand[data.key]}
+                                    </div>
+                                </td>
+                            )
+                        }
+                        
+                        if((data.key === 'position' && rulesType == 2) || (data.key === 'group' && rulesType == 1)){
+                            return null
+                        }
+                        if((data.key === 'position' && rulesType == 1) || (data.key === 'group' && rulesType == 2)){
+                            return <td key={data.key} className={data.class || ''}>{firstCol}</td>
+                        }
+
+                        return <td key={data.key} className={data.class || ''}>{stand[data.key]}</td>                        
+                    }
+
                     return(
-                        <tr className={index < 2 ? styles.qualySpot : index == 2 ? styles.possibleBestThird : ''}>
-                            <td>{stand.team}</td>
-                            <td>{stand.points}</td>
-                            <td>{stand.played}</td>
-                            <td>{stand.won}</td>
-                            <td>{stand.drawn}</td>
-                            <td>{stand.lost}</td>
-                            <td>{stand.goalsFor}</td>
-                            <td>{stand.goalsAgainst}</td>
-                            <td>{stand.goalDifference}</td>
+                        <tr key={index} className={`${className}`}>
+                            {columns.map((col) => {
+                                return colData(col)
+                            })}
                         </tr>
                     )
                 })}
@@ -221,19 +355,96 @@ export const TournamentTable: React.FC<TableProps> = ({matches, standings}) => {
             {matches && matches.length > 0 && (
                 <tfoot>
                     <tr className={styles.tableExpand}>
-                        <td className={styles.expandableFooter} colSpan={9}>
+                        <td className={styles.expandableFooter} colSpan={10}>
                             <details>
                                 <summary className={styles.footerToggle}>Show Matches</summary>
 
                                 <div className={styles.matchesContainer}>
-                                        {matches.map((mat: Match) => (
-                                            <MatchData match={mat}/>
+                                        {matches.map((mat: Match, idx: number) => (
+                                            <MatchData key={idx} match={mat}/>
                                         ))}
                                 </div>
                             </details>
                         </td>
                     </tr>
                 </tfoot>
+            )}
+        </table>
+    )
+}
+
+export const PerformanceTable: React.FC<any> = ({standings}) => {
+    const columns = [
+        { key: 'rank', label: 'Rank'},
+        { key: 'name', label: 'Team', class: styles.team},
+        { key: 'mp', label: 'Pld'},
+        { key: 'wins', label: 'W'},
+        { key: 'draws', label: 'D'},
+        { key: 'losses', label: 'L'},
+        { key: 'gf', label: 'GF'},
+        { key: 'ga', label: 'GA'},
+        { key: 'goalDifference', label: 'GD'},
+        { key: 'points', label: 'Pts'},
+        { key: 'pointsPercentage', label: 'Pts %'},
+        { key: 'prx_performance', label: 'PRX Performance'},
+    ]
+
+    return(
+        <table className={styles.footTable}>
+            <thead>
+                <tr>
+                    {columns.map((col) => (
+                        <th key={col.key}>{col.label}</th>
+                    ))}
+                </tr>
+            </thead>
+            {standings && standings.length > 0 && (
+            <tbody>
+                {standings.map((stand: any, index: number) => {
+                    const goalDifference = stand.gf - stand.ga
+                    const pointPercentage = (stand.points * 100) / stand.totalPts
+                    const previousPlacing = standings[index+1]?.placing | 0
+                    let className = ''
+
+                    if(stand.placing > previousPlacing){
+                        className = styles.separator
+                    } else {
+                        className = ''
+                    }
+
+                    const colData = (data:any) => {
+                        if(data.key === 'rank'){
+                            return <td key={data.key} className={data.class || ''}>{index+1}</td>
+                        }
+                        if(data.key === 'name'){
+                            return (
+                                <td key={data.key} className={data.class || ''}>
+                                    <div className={styles.teamRow}>
+                                        {renderTeamBadge(stand.badge, true, 20)}
+                                        {stand[data.key]}
+                                    </div>
+                                </td>
+                            )
+                        }
+                        if(data.key === 'goalDifference'){
+                            return <td key={data.key} className={data.class || ''}>{goalDifference}</td>
+                        }
+                        if(data.key === 'pointsPercentage'){
+                            return <td key={data.key} className={data.class || ''}>{`${pointPercentage.toFixed(2)}%`}</td>
+                        }
+
+                        return <td key={data.key} className={data.class || ''}>{stand[data.key]}</td>                        
+                    }
+                    
+                    return(
+                        <tr key={index} className={className}>
+                            {columns.map((col) => {
+                                return colData(col)
+                            })}
+                        </tr>
+                    )
+                })}
+            </tbody>
             )}
         </table>
     )

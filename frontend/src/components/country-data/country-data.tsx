@@ -50,11 +50,15 @@ function CountryData(){
         )
     ;
 
+    //HARDCODED LIMIT FOR ONLY FIFA NAT TEAM COMPS
+    const compData = data[0]
+    const availableComps = ['FIFA WORLD CUP']
+
     return (
         <div className={styles.container}>
             <div className={styles.countryHeader}>
                 <img src={countryService.getFlag(selectedCountry.code)} width={50}/>
-                <span>{data[0].country_name}</span>
+                <span>{compData.country_name}</span>
             </div>
 
             {selectedCountry.name !== 'International' && (
@@ -87,10 +91,16 @@ function CountryData(){
             <h2>Competitions</h2>
                 <div className={styles.listContainer}>
                     <ul className={styles.nationList}>
-                        {data[0].domestic_competitions.map((comp: any) => {
+                        {compData.domestic_competitions.map((comp: any) => {
                             const url = `${comp.name.toLowerCase().replace(/ /g, '-')}`
+                            const available = availableComps.includes(comp.name.toUpperCase())
                             return(
-                                <Link key={comp.id} to={`/search/${countryId}/${url}`} className={styles.nationItem}>
+                                //HARDCODED LIMITS
+                                <Link key={comp.id} to={`${available ? '/search/'+countryId+'/'+url : ''}`} className={`${available ? styles.nationItem : styles.disabledItem}`} onClick={(e:any) => {
+                                        if(!available){
+                                            e.preventDefault()
+                                        }
+                                    }}>
                                     {comp.name}
                                 </Link>
                             )
