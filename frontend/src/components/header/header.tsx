@@ -7,15 +7,21 @@ function Header() {
   	// const { theme, toggleTheme } = useTheme();
 	const [search, setSearch] = useState('');
 
+	const tabs = [
+		{label: 'Github', class: 'fa-brands fa-github', link: 'https://github.com/Primex604'},
+		{label: 'Dev Notes', class: 'fa-solid fa-code', link: ''},
+		{label: 'Contact', class: 'fa-solid fa-envelope', link: ''}
+	]
+
+	const openExternal = (link: any) => {
+		if(link){
+			window.open(link, "_blank", "noopener,noreferrer")
+		}
+	}
+
 	return (
 		<header className={styles.header}>
 			<div className={styles.container}>
-				{/* Navigation / Actions */}
-				<nav className={styles.nav}>
-					<button className={styles.navItem}>Leagues</button>
-					<button className={styles.navItem}>Cups</button>
-					<div className={styles.divider}></div>
-				</nav>
 				{/* Logo Section */}
 				<div className={styles.logo} >
 					{pageLogo ?
@@ -25,14 +31,16 @@ function Header() {
 						<span><span className={styles.accent}>FOOT</span>RECO</span>
 						<time className={styles.clock}>20:45 GMT</time>
 					</>
-
 					}
 				</div>
 
-				<div>
-					<span>Github</span>
-					<span>Dev notes</span>
-					<span>Contact</span>
+				<div className={styles.headerTabs}>
+					{tabs.map((tab) => (
+						<button className={styles.tab} onClick={() => openExternal(tab.link)}>
+
+							<i className={tab.class}></i>{tab.label}
+						</button>
+					))}
 				</div>
 			</div>
 		</header>

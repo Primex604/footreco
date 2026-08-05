@@ -56,7 +56,7 @@ const sorters: Record<string, (a: TeamRow, b: TeamRow, matches: MatchInput[]) =>
     }
 };
 
-export function buildStandings(matches: MatchInput[], rules: any): TeamRow[] {
+export function buildStandings(matches: MatchInput[], rules: any, ptsPerWin: number, ptsPerDraw: number): TeamRow[] {
     const tiebreakers = rules.format.group_stage_rules.tiebreakers
     const standingsMap: Record<string, TeamRow> = {};
     const initTeam = (teamName: string, badge: string) => {
@@ -88,14 +88,14 @@ export function buildStandings(matches: MatchInput[], rules: any): TeamRow[] {
         away.goalsAgainst += match.home_score;
 
         if (match.home_score > match.away_score) {
-            home.won += 1; home.points += 3;
+            home.won += 1; home.points += ptsPerWin;
             away.lost += 1;
         } else if (match.home_score < match.away_score) {
-            away.won += 1; away.points += 3;
+            away.won += 1; away.points += ptsPerWin;
             home.lost += 1;
         } else {
-            home.drawn += 1; home.points += 1;
-            away.drawn += 1; away.points += 1;
+            home.drawn += 1; home.points += ptsPerDraw;
+            away.drawn += 1; away.points += ptsPerDraw;
         }
     }
 
@@ -329,7 +329,7 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
 
                 const updatedGroups = stage.groups.map((group: any) => {
                     // Calculate the standings table array dynamically for THIS specific group
-                    const standingsTable = buildStandings(group.matches || [], rules);
+                    const standingsTable = buildStandings(group.matches || [], rules, stage.pts_per_win, stage.pts_per_draw);
 
                     return {
                         ...group,
