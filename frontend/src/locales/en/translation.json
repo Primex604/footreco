@@ -1,0 +1,33 @@
+{
+    "header": {
+        "devNotes": "Dev Notes"
+    },
+    "tables": {
+        "headers": {
+            "position": "Pos",
+            "group": "Group",
+            "team": "Team",
+            "points": "Pts",
+            "played": "Pld",
+            "won": "W",
+            "drawn": "D",
+            "lost": "L",
+            "goalsFor": "GF",
+            "goalsAgainst": "GA",
+            "goalDifference": "GD",
+            "rank": "Rank",
+            "pointsPercentage": "Pts %",
+            "prxPerformance": "PRX Performance"
+        },
+        "others": {
+            "matches": "Show Matches",
+            "thirdRanking": "Ranking of 3rd placed teams"
+        }
+    },
+    "match": {
+        "regular": "{{team}} won on regular time",
+        "extraTime": "{{team}} won on extra time",
+        "penalties": "{{team}} won on penalties {{winnerP}} - {{loserP}}",
+        "tie": "Tied on regular time"
+    }
+}

@@ -17,7 +17,23 @@ function TournamentData( {mode}: {mode: 'compact' | 'detail' } ){
     const StageComponent: Record<string, React.ComponentType<any>> = {
         'group stage': ({ stage, selectedGroup, setSelectedGroup, rules }) => (
             <GroupStage 
-                groupData={stage.groups} 
+                stageData={stage} 
+                activeGroup={selectedGroup} 
+                changeActiveGroup={setSelectedGroup} 
+                rules={rules}
+            />
+        ),
+        'first group stage': ({ stage, selectedGroup, setSelectedGroup, rules }) => (
+            <GroupStage 
+                stageData={stage} 
+                activeGroup={selectedGroup} 
+                changeActiveGroup={setSelectedGroup} 
+                rules={rules}
+            />
+        ),
+        'second group stage': ({ stage, selectedGroup, setSelectedGroup, rules }) => (
+            <GroupStage 
+                stageData={stage} 
                 activeGroup={selectedGroup} 
                 changeActiveGroup={setSelectedGroup} 
                 rules={rules}
@@ -145,7 +161,9 @@ function TournamentData( {mode}: {mode: 'compact' | 'detail' } ){
     )
 }
 
-const GroupStage = ({groupData, activeGroup, changeActiveGroup, rules}: any) => {
+const GroupStage = ({stageData, activeGroup, changeActiveGroup, rules}: any) => {
+    console.log(stageData)
+    const groupData = stageData.groups
     if (!groupData || !groupData[activeGroup]) {
         return <div>Loading group data...</div>; 
     }
@@ -166,7 +184,7 @@ const GroupStage = ({groupData, activeGroup, changeActiveGroup, rules}: any) => 
                     )
                 })}
             </div>
-            <TournamentTable matches={groupMatches} standings={groupStandings} rules={rules}/>
+            <TournamentTable matches={groupMatches} standings={groupStandings} rules={null}/>
         </div>
     )
 }

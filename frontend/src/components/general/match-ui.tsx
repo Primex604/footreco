@@ -2,6 +2,7 @@ import type React from 'react';
 import styles from './match-ui.module.scss';
 import { useSelection } from '../../contexts/selectionContext';
 import { CircleFlag } from 'react-circle-flags';
+import { useTL } from '../../contexts/translationContext';
 
 export interface TableProps{
     matches: [] | null,
@@ -46,30 +47,6 @@ export interface Match{
     away_pens: number | null,
     matchdate: string | null,
     events: EventData[]
-}
-
-export const MatchEvents: React.FC<EventProps> = ({events, mode}) => {
-    if(!events) return null;
-
-    return(
-        <>
-            {events.map((event:any) => (
-                <div className={styles.matchRow}>    
-                    <div></div>
-                    <div className="events-column home-events">
-                        {/* <p>⚽ H. Lozano (24')</p>
-                        <p>⚽ S. Giménez (68')</p> */}
-                        {event}
-                    </div>
-                    <div className="match-meta-center">
-                    </div>
-                    <div className="events-column away-events">
-                        <p className="card-red">🟥 P. Tau (82')</p>
-                    </div>
-                </div>
-            ))}
-        </>
-    )
 }
 
 export const renderTeamBadge = (url: string | null, natTeam: boolean, size: number) => {
@@ -136,14 +113,23 @@ export const CalendarIcon: React.FC<any> = ({matchDate}) => {
 
 
 const getResultMessage = (match: any) => {
+    const { t } = useTL();
     const results: Record<string, string> = {
-        'home_r': `${match.home_team} won on regular time`,
-        'away_r': `${match.away_team} won on regular time`,
-        'home_ex': `${match.home_team} won on extra time`,
-        'away_ex': `${match.away_team} won on extra time`,
-        'home_p': `${match.home_team} won on penalties ${match.home_pens}-${match.away_pens}`,
-        'away_p': `${match.away_team} won on penalties ${match.away_pens}-${match.home_pens}`,
-        'tie': `Tied on regular time`,
+        'home_r': t('match.regular', {team: match.home_team}),
+        'away_r': t('match.regular', {team: match.away_team}),
+        'home_ex': t('match.extraTime', {team: match.home_team}),
+        'away_ex': t('match.extraTime', {team: match.away_team}),
+        'home_p': t('match.penalties', {
+            team: match.home_team, 
+            winnerP: match.home_pens, 
+            loserP: match.away_pens
+        }),
+        'away_p': t('match.penalties', {
+            team: match.away_team, 
+            winnerP: match.away_pens, 
+            loserP: match.home_pens
+        }),
+        'tie': t('match.tie'),
     }
 
     if(match.home_score !== null && match.away_score !== null){
@@ -272,21 +258,21 @@ export const MatchData: React.FC<MatchDataProps> = ({match}) => {
 }
 
 export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules}) => {
+    const { t } = useTL();
     const rulesType = (typeof rules === 'object' && rules !== null) ? 1 : typeof rules === 'number' ? 2 : 0
-    const tableRules = rules?.format?.group_stage_rules?.qualification_slots || []
 
-    const columns = [
-        { key: 'position', label: 'Pos', type: 1},
-        { key: 'group', label: 'Group', type: 2},
-        { key: 'team', label: 'Team', class: styles.team},
-        { key: 'points', label: 'Pts', class: styles.pts},
-        { key: 'played', label: 'Pld'},
-        { key: 'won', label: 'W'},
-        { key: 'drawn', label: 'D'},
-        { key: 'lost', label: 'L'},
-        { key: 'goalsFor', label: 'GF'},
-        { key: 'goalsAgainst', label: 'GA'},
-        { key: 'goalDifference', label: 'GD'},
+    const baseColumns = [
+        { key: 'position', label: t('tables.headers.position'), type: 0},
+        { key: 'group', label: t('tables.headers.group'), type: 2},
+        { key: 'team', label: t('tables.headers.team'), class: styles.team},
+        { key: 'points', label: t('tables.headers.points'), class: styles.pts},
+        { key: 'played', label: t('tables.headers.played')},
+        { key: 'won', label: t('tables.headers.won')},
+        { key: 'drawn', label: t('tables.headers.drawn')},
+        { key: 'lost', label: t('tables.headers.lost')},
+        { key: 'goalsFor', label: t('tables.headers.goalsFor')},
+        { key: 'goalsAgainst', label: t('tables.headers.goalsAgainst')},
+        { key: 'goalDifference', label: t('tables.headers.goalDifference')},
     ]
 
     const eventIcons: Record<string, Record<string, string> | string> = {
@@ -294,11 +280,19 @@ export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules
         'second-qualy': styles.possibleBestThird
     };
 
+    // 1. Filter columns based on rulesType BEFORE mapping
+    const visibleColumns = baseColumns.filter(col => {
+        if (col.key === 'position' && rulesType === 2) return false;
+        if (col.key === 'group' && rulesType !== 2) return false;
+
+        return true;
+    });
+
     return(
         <table className={styles.footTable}>
             <thead>
                 <tr>
-                    {columns.map((col) => {
+                    {visibleColumns.map((col) => {
                         if(col.type && col.type !== rulesType) return null
 
                         return(
@@ -313,9 +307,9 @@ export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules
                     const defaultStyle = 'first-qualy';
                     let className = ''
                     let firstCol = stand.group || null
-                    if(rulesType == 1){
-                        className = `${eventIcons[tableRules[index]?.color_class] || ''}`
-                        firstCol = index+1
+                    if(rulesType == 0){
+                        className = `${eventIcons[stand.class]}`
+                        firstCol = stand.rank
                     } else if(rulesType == 2 && index < rules){
                         className = `${eventIcons[defaultStyle] || ''}`
                     }
@@ -332,10 +326,7 @@ export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules
                             )
                         }
                         
-                        if((data.key === 'position' && rulesType == 2) || (data.key === 'group' && rulesType == 1)){
-                            return null
-                        }
-                        if((data.key === 'position' && rulesType == 1) || (data.key === 'group' && rulesType == 2)){
+                        if((data.key === 'position' && rulesType !== 2) || (data.key === 'group' && rulesType == 2)){
                             return <td key={data.key} className={data.class || ''}>{firstCol}</td>
                         }
 
@@ -344,7 +335,7 @@ export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules
 
                     return(
                         <tr key={index} className={`${className}`}>
-                            {columns.map((col) => {
+                            {visibleColumns.map((col) => {
                                 return colData(col)
                             })}
                         </tr>
@@ -374,19 +365,20 @@ export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules
 }
 
 export const PerformanceTable: React.FC<any> = ({standings}) => {
+    const { t } = useTL();
     const columns = [
-        { key: 'rank', label: 'Rank'},
-        { key: 'name', label: 'Team', class: styles.team},
-        { key: 'mp', label: 'Pld'},
-        { key: 'wins', label: 'W'},
-        { key: 'draws', label: 'D'},
-        { key: 'losses', label: 'L'},
-        { key: 'gf', label: 'GF'},
-        { key: 'ga', label: 'GA'},
-        { key: 'goalDifference', label: 'GD'},
-        { key: 'points', label: 'Pts'},
-        { key: 'pointsPercentage', label: 'Pts %'},
-        { key: 'prx_performance', label: 'PRX Performance'},
+        { key: 'rank', label: t('tables.headers.rank')},
+        { key: 'name', label: t('tables.headers.team'), class: styles.team},
+        { key: 'mp', label: t('tables.headers.played')},
+        { key: 'wins', label: t('tables.headers.won')},
+        { key: 'draws', label: t('tables.headers.drawn')},
+        { key: 'losses', label: t('tables.headers.lost')},
+        { key: 'gf', label: t('tables.headers.goalsFor')},
+        { key: 'ga', label: t('tables.headers.goalsAgainst')},
+        { key: 'goalDifference', label: t('tables.headers.goalDifference')},
+        { key: 'points', label: t('tables.headers.points')},
+        { key: 'pointsPercentage', label: t('tables.headers.pointsPercentage')},
+        { key: 'prx_performance', label: t('tables.headers.prxPerformance')},
     ]
 
     return(

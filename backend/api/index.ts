@@ -7,20 +7,17 @@ import federationsRouter from '../routers/federationsRouter';
 import tournamentsRouter from '../routers/tournamentRouter';
 import matchRouter from '../routers/matchRouter';
 
-const allowedOrigins = process.env.ALLOWED_ORIGINS || 'http://localhost:4200';
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',') || 'http://footreco.local';//|| 'http://localhost:4200';
 
 const app = express();
 
 app.use(cors({
-  origin: function(origin, callback){
-    if (!origin) return callback(null, true)
-
-    if( allowedOrigins.indexOf(origin) !== -1){
-      callback(null, true)
-    } else {
-      callback(new Error('Blocked by CORS policy'))
-    }
-  }
+  origin: [
+        'http://localhost:5173', 
+        'http://footreco.local',
+        'https://vercel.app'
+    ],
+  credentials: true
 }));
 app.use(express.json());
 

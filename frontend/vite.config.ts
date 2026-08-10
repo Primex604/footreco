@@ -25,7 +25,11 @@ export default defineConfig({
       interval: 100
     },
     hmr: {
-      clientPort: 5173, // Forces the browser websocket to look exactly at localhost:5173
-    }
+      host: 'footreco.local',
+      clientPort: 80
+    },
+    allowedHosts: [
+      'footreco.local'
+    ]
   }
 })

@@ -2,14 +2,16 @@ import { useState } from 'react';
 // import { useTheme } from '../../contexts/themeContext';
 import styles from './header.module.scss';
 import pageLogo from '/footreco.svg';
+import { useTL } from '../../contexts/translationContext';
 
 function Header() {
+	const {t} = useTL()
   	// const { theme, toggleTheme } = useTheme();
 	const [search, setSearch] = useState('');
 
 	const tabs = [
 		{label: 'Github', class: 'fa-brands fa-github', link: 'https://github.com/Primex604'},
-		{label: 'Dev Notes', class: 'fa-solid fa-code', link: ''},
+		{label: t('header.devNotes'), class: 'fa-solid fa-code', link: ''},
 		{label: 'Contact', class: 'fa-solid fa-envelope', link: ''}
 	]
 
@@ -37,7 +39,6 @@ function Header() {
 				<div className={styles.headerTabs}>
 					{tabs.map((tab) => (
 						<button className={styles.tab} onClick={() => openExternal(tab.link)}>
-
 							<i className={tab.class}></i>{tab.label}
 						</button>
 					))}
