@@ -52,8 +52,65 @@ export const getCurrentDayMatches = async (req: Request, res: Response) => {
     }
 }
 
+const fetchMatchHistory = async (tournamentId: number, homeId: number, awayId: number, matchdate: string) => {
+    const dateFilter = matchdate ? `AND mat.matchdate < ?4` : ''
+
+    const query = `
+        SELECT 
+            tsc.szn_label AS tournament,
+            tst.name AS stage,
+            mat.matchdate,
+            home_t.short_name AS home_team,
+            away_t.short_name AS away_team,
+            mat.home_score,
+            mat.away_score,
+            mat.home_extra_time,
+            mat.away_extra_time,
+            mat.home_penalties,
+            mat.away_penalties
+        FROM matches mat
+        JOIN tournament_stages tst ON tst.id = mat.stage_id
+        JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+        JOIN teams home_t ON home_t.id = mat.home_team_id
+        JOIN teams away_t ON away_t.id = mat.away_team_id
+        JOIN tournaments tt ON tt.id = tsc.tournament_id
+        WHERE tt.id = ?1 AND (
+            (mat.home_team_id = ?2 AND mat.away_team_id = ?3)
+            OR
+            (mat.home_team_id = ?3 AND mat.away_team_id = ?2)
+        )
+        ${dateFilter}
+        ORDER BY mat.matchdate
+    `
+    
+    const result = await client.execute({
+        sql: query,
+        args: [tournamentId, homeId, awayId, matchdate]
+    })
+
+    return result.rows
+}
+
+export const matchHistory = async (req: Request, res: Response) => {
+    const {tournamentId, home_team_id, away_team_id, matchdate} = req.body
+
+    try {
+        const data = await fetchMatchHistory(tournamentId, home_team_id, away_team_id, matchdate)
+
+        res.json(data)
+    } catch (error) {
+        console.error('Error fetching match history: ', error)
+        res.status(500).json({error: 'Error trying to get match history'})
+    }
+}
+
 export const getMatchdetail = async (req: Request, res: Response) => {
     const { id } = req.params
+
+    if(!id){
+        res.status(400).json({ error: 'Missing match ID parameter'});
+        return;
+    }
 
     const query = `
         WITH 
@@ -82,6 +139,7 @@ export const getMatchdetail = async (req: Request, res: Response) => {
 				ms.match_id,
 				json_group_array(
 					json_object(
+                        'id', team_h.id,
 						'team', team_h.short_name,
 						'name', pl_h.name,
                         'short_name', pl_h.short_name,
@@ -103,6 +161,7 @@ export const getMatchdetail = async (req: Request, res: Response) => {
 				ms.match_id,
 				json_group_array(
 					json_object(
+                        'id', team_a.id,
 						'team', team_a.short_name,
 						'name', pl_a.name,
                         'short_name', pl_a.short_name,
@@ -121,6 +180,9 @@ export const getMatchdetail = async (req: Request, res: Response) => {
                 
         SELECT 
             mat.public_id,
+            t.id AS tournament_id,
+            home_t.id AS home_id,
+            away_t.id AS away_id,
             home_t.short_name AS home_team,
             away_t.short_name AS away_team,
             CASE 
@@ -158,6 +220,9 @@ export const getMatchdetail = async (req: Request, res: Response) => {
             LEFT JOIN countries co_a ON co_a.id = away_t.country_id
             LEFT JOIN formation_presets fp_h ON fp_h.formation = mat.home_formation
             LEFT JOIN formation_presets fp_a ON fp_a.formation = mat.away_formation
+            JOIN tournament_stages tst ON tst.id = mat.stage_id
+            JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+            JOIN tournaments t ON t.id = tsc.tournament_id
         WHERE 
             mat.public_id = ?;
     `
@@ -168,17 +233,26 @@ export const getMatchdetail = async (req: Request, res: Response) => {
     })
 
     try {
-        const formattedData = result.rows.map(row => ({
-            ...row,
-            home_layout: typeof row.home_layout === 'string' ? JSON.parse(row.home_layout) : [],
-            away_layout: typeof row.away_layout === 'string' ? JSON.parse(row.away_layout) : [],
-            home_squad: typeof row.home_squad === 'string' ? JSON.parse(row.home_squad) : [],
-            away_squad: typeof row.away_squad === 'string' ? JSON.parse(row.away_squad) : [],
-            events: typeof row.events === 'string' ? JSON.parse(row.events) : []
+        const formattedData = await Promise.all(result.rows.map(async row => {
+            const { tournament_id, home_id, away_id, matchdate, ...rowData } = row
+
+            let historyData = await fetchMatchHistory(tournament_id as number, home_id as number, away_id as number, matchdate as string)
+
+            return{
+                ...rowData,
+                matchdate: matchdate,
+                home_layout: typeof row.home_layout === 'string' ? JSON.parse(row.home_layout) : [],
+                away_layout: typeof row.away_layout === 'string' ? JSON.parse(row.away_layout) : [],
+                home_squad: typeof row.home_squad === 'string' ? JSON.parse(row.home_squad) : [],
+                away_squad: typeof row.away_squad === 'string' ? JSON.parse(row.away_squad) : [],
+                events: typeof row.events === 'string' ? JSON.parse(row.events) : [],
+                history: historyData || []
+            }
         }))
         res.json(formattedData)
         
     } catch (error) {
+        console.error('Error fetching match data: ', error)
         res.status(500).json({error: 'Error trying to fetch match data'})
     }
 }

@@ -19,6 +19,7 @@ interface TeamRow {
     goalsAgainst: number;
     goalDifference: number;
     points: number;
+    rank?: number;
 }
 
 const sorters: Record<string, (a: TeamRow, b: TeamRow, matches: MatchInput[]) => number> = {
@@ -50,8 +51,23 @@ const sorters: Record<string, (a: TeamRow, b: TeamRow, matches: MatchInput[]) =>
         });
 
         return bPoints - aPoints;
+    },
+
+    '1p_goal_ratio': (a, b) => {
+        const a_ratio = a.goalsFor / Math.max(1, a.goalsAgainst)
+        const b_ratio = b.goalsFor / Math.max(1, b.goalsAgainst)
+
+        return b_ratio - a_ratio
+    },
+    //It doesn't sort, it's used to apply a different value
+    '2p_tiebreak': (a, b) => {
+        return 0
     }
 };
+
+const checkTiebreak = () => {
+
+}
 
 export function buildStandings(matches: MatchInput[], tiebreakers: any, ptsPerWin: number, ptsPerDraw: number, progression: any): TeamRow[] {
     const standingsMap: Record<string, TeamRow> = {};
@@ -104,8 +120,8 @@ export function buildStandings(matches: MatchInput[], tiebreakers: any, ptsPerWi
     const sortedArray = standingsArray.sort((a, b) => {
     for (const rule of tiebreakers) {
             const sorter = sorters[rule];
-            if (sorter) {
-                const result = sorter(a, b, matches); 
+            if (sorter !== undefined && sorter !== null) {
+                const result = sorter(a, b, matches);
                 if (result !== 0) return result;
             }
         }
@@ -113,7 +129,18 @@ export function buildStandings(matches: MatchInput[], tiebreakers: any, ptsPerWi
     });
 
     const progressionMap = Object.fromEntries(
-        progression.map((p:any) => [p.rank, p.class])
+        //need to change mapping when 2p_tiebreak is present that checks positions 2 and 3 tie
+        progression.map((p:any) => {
+            const secondPlaceTeam = sortedArray[1]
+            const thirdPlaceTeam = sortedArray[2]
+
+            if(p.target == 'tiebreak_po'){
+                if(secondPlaceTeam.points !== thirdPlaceTeam.points){
+                    return []
+                }
+            }
+            return [p.rank, p.class]
+        })
     );
 
     return sortedArray.map((team, index) => {
@@ -416,6 +443,7 @@ export const buildProgressionArray = (stageProgress: any) => {
         stageProgress.map((pr: any) => {
             Array.from({ length: pr.end - pr.start + 1}, (_, i) => arr.push({
                 rank: pr.start + i,
+                target: pr.target,
                 class: pr.class
             }))
         })

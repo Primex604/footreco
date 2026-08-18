@@ -17,7 +17,8 @@ app.use(cors({
         'http://footreco.local',
         'https://vercel.app'
     ],
-  credentials: true
+  credentials: true,
+  exposedHeaders: ['X-Cache']
 }));
 app.use(express.json());
 

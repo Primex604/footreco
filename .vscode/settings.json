@@ -12,5 +12,6 @@
     },
     "files.associations": {
         "*.svg": "default"
-    }
+    },
+    "terminal.integrated.gpuAcceleration": "off"
 }

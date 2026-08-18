@@ -30,7 +30,12 @@ services:
       - CHOKIDAR_USEPOLLING=true
     networks:
       - global-proxy
-
+  redis:   # <--- THIS IS YOUR DNS SERVICE NAME
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - global-proxy
 networks:
   global-proxy:
     external: true

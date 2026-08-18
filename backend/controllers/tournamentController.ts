@@ -2,49 +2,33 @@ import { Request, Response } from 'express';
 import { client } from '../lib/turso';
 import { buildPerformanceStandings, buildProgressionArray, buildStandings } from './tournamentUtils';
 
-interface MatchInput {
-    home_team: string;
-    away_team: string;
-    home_badge: string;
-    away_badge: string;
-    home_score: number | null;
-    away_score: number | null;
-    status: string; // "FINISHED", "SCHEDULED", etc.
-}
-
-interface TeamRow {
-    team: string;
-    badge: string;
-    played: number;
-    won: number;
-    drawn: number;
-    lost: number;
-    goalsFor: number;
-    goalsAgainst: number;
-    goalDifference: number;
-    points: number;
-}
-
 export const getSeasons = async (req: Request, res: Response) => {
     const { id } = req.params
 
-    const query = `
-        SELECT s.year_start
-        FROM seasons s
-            JOIN tournament_szn_config tsc ON tsc.season_id = s.year_start
-            JOIN tournaments t ON t.id = tsc.tournament_id
-        WHERE t.public_id = ?
-        ORDER BY s.year_start DESC
-    `
-    const result = await client.execute({
-        sql: query,
-        args: [id as string]
-    })
+    if(!id){
+        res.status(400).json({ error: 'Missing tournament ID parameter'});
+        return;
+    }
 
     try {
+        const query = `
+            SELECT s.year_start
+            FROM seasons s
+                JOIN tournament_szn_config tsc ON tsc.season_id = s.year_start
+                JOIN tournaments t ON t.id = tsc.tournament_id
+            WHERE t.public_id = ?
+            ORDER BY s.year_start DESC
+        `
+        const result = await client.execute({
+            sql: query,
+            args: [id as string]
+        })
+        console.log(result.rows)
+        
         res.json(result.rows)
     } catch (error) {
-        res.status(500).json({ error: 'Error trying to fetch country data' })
+        console.error('Error fetching season data:', error);
+        res.status(500).json({ error: 'Error trying to fetch season data' })
     }
 
 }
@@ -54,14 +38,18 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
     const { season } = req.body
     const latestRequest = req.path.includes('latest');
 
-    let queryFilter = ''
-    let filterVar = null
-    if (latestRequest) {
-        queryFilter = `ORDER BY sea.year_start DESC LIMIT ?`
-        filterVar = 1
-    } else {
-        queryFilter = `AND tsc.season_id = ? ORDER BY sea.year_start`
-        filterVar = season
+    let targetSeason = season as string
+    if(!season || latestRequest){
+        const fallbackSeason = await client.execute({
+            sql: `SELECT year_start FROM seasons ORDER BY year_start DESC LIMIT 1`,
+            args: []
+        })
+
+        if(fallbackSeason.rows.length > 0){
+            targetSeason = fallbackSeason.rows[0].year_start as string
+        } else {
+            throw new Error('No seasons found for this tournament')
+        }
     }
 
     const query = `
@@ -77,8 +65,8 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                     JOIN tournament_szn_config tsc ON tour.id = tsc.tournament_id
                     JOIN seasons sea ON sea.year_start = tsc.season_id
                 WHERE 
-                    tour.public_id = ?
-                ${queryFilter}
+                    tour.public_id = :tournamentId
+                    AND tsc.season_id = ?2
             ),
 
             group_teams AS (
@@ -108,10 +96,11 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                             'detail', json(me.detail)
 						)
 					) AS events
-				FROM match_events me
-				JOIN event_types et ON et.slug = me.event_type
-				JOIN players pl ON pl.id = me.player_id
-                JOIN teams t ON t.id = me.team_id
+				FROM 
+                    match_events me
+                    JOIN event_types et ON et.slug = me.event_type
+                    JOIN players pl ON pl.id = me.player_id
+                    JOIN teams t ON t.id = me.team_id
 				GROUP BY me.match_id
 			),
 
@@ -139,7 +128,7 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                             'away_pens', mat.away_penalties,
                             'away_team', away_t.short_name,
 							'away_badge', CASE 
-								WHEN home_t.is_national_team = 1 
+								WHEN away_t.is_national_team = 1 
                                     THEN co_a.iso_code
                                     ELSE NULL 
                                 END,
@@ -149,14 +138,37 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                         )
                     ) AS matches_json
                 FROM matches mat
-				LEFT JOIN tournament_groups tgr ON tgr.id = mat.group_id
-				LEFT JOIN teams home_t ON home_t.id = mat.home_team_id
-				LEFT JOIN teams away_t ON away_t.id = mat.away_team_id
-				LEFT JOIN countries co_h ON co_h.id = home_t.country_id
-				LEFT JOIN countries co_a ON co_a.id = away_t.country_id
-				LEFT JOIN match_events_grouped meg ON meg.match_id = mat.id
+                    LEFT JOIN tournament_groups tgr ON tgr.id = mat.group_id
+                    LEFT JOIN teams home_t ON home_t.id = mat.home_team_id
+                    LEFT JOIN teams away_t ON away_t.id = mat.away_team_id
+                    LEFT JOIN countries co_h ON co_h.id = home_t.country_id
+                    LEFT JOIN countries co_a ON co_a.id = away_t.country_id
+                    LEFT JOIN match_events_grouped meg ON meg.match_id = mat.id
+                    LEFT JOIN tournament_stages tst ON tst.id = mat.stage_id
+                    LEFT JOIN season_base sb ON sb.config_id = tst.config_id
+				WHERE sb.season_id = ?2
 				GROUP BY mat.group_id, mat.stage_id
             ),
+
+            tournament_venues AS (
+				SELECT 
+					json_group_array(
+						json_object(
+							'name', v.name,
+                            'city', v.city,
+							'latitude', v.latitude,
+							'longitude', v.longitude
+						)
+					) AS venues_json
+				FROM (
+					SELECT DISTINCT mat.venue_id 
+					FROM matches mat
+					LEFT JOIN tournament_stages tst ON tst.id = mat.stage_id
+					LEFT JOIN season_base sb ON sb.config_id = tst.config_id
+					WHERE sb.season_id = ?2 AND mat.venue_id IS NOT NULL
+				) unique_vids
+				JOIN venues v ON v.id = unique_vids.venue_id
+			),
 
             stage_groups AS (    
                 SELECT 
@@ -173,6 +185,9 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                     tournament_groups tgr
                     LEFT JOIN group_teams gt ON gt.group_id = tgr.id
                     LEFT JOIN stage_matches sm ON sm.group_id = tgr.id
+					LEFT JOIN tournament_stages tst ON tst.id = sm.stage_id
+					LEFT JOIN season_base sb ON sb.config_id = tst.config_id
+				WHERE sb.season_id = ?2
                 GROUP BY tgr.stage_id
             ),
 
@@ -183,12 +198,15 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                         json_object(
                             'start', tsp.start_rank,
                             'end', tsp.end_rank,
+                            'target', tsp.target_label,
                             'class', tsp.target_label_class
                         )
                     ) AS stage_progression
                 FROM 
                     tournament_stage_progression tsp
                     LEFT JOIN tournament_stages tst ON tst.id = tsp.stage_id
+					LEFT JOIN season_base sb ON sb.config_id = tst.config_id
+				WHERE sb.season_id = ?2
                 GROUP BY tsp.stage_id
             ),
 
@@ -225,7 +243,8 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
             sb.season_id,
             sb.szn_label,
             sb.szn_config,
-            json_group_array(json(so.stage_json)) AS stages
+            json_group_array(json(so.stage_json)) AS stages,
+            json(COALESCE((SELECT venues_json FROM tournament_venues), '[]')) AS venues
         FROM season_base sb
         LEFT JOIN (
             SELECT config_id, stage_json, stage_order
@@ -237,26 +256,28 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
 
     const result = await client.execute({
         sql: query,
-        args: [id as string, filterVar]
+        args: [id as string, targetSeason]
     })
 
     try {
         const parsedRows = result.rows.map(row => {
             const stages = typeof row.stages === 'string' ? JSON.parse(row.stages) : row.stages;
+            const venues = typeof row.venues === 'string' ? JSON.parse(row.venues) : row.venues;
 
             // 2. Loop through every stage to process its groups/matches
             const updatedStages = stages?.map((stage: any) => {
                 // If this stage doesn't have groups, skip calculation (e.g., Knockout stages)
-                const {progression, stage_weight, pts_per_draw, pts_per_win, stage_order, tiebreakers, ...displayData} = stage
+                const {progression, tiebreakers, ...displayData} = stage
 
                 if (!stage.groups) return displayData;
 
                 const progressionData = typeof stage.progression === 'string' ? JSON.parse(stage.progression) : stage.progression;
+                const tiebreakerData = typeof stage.tiebreakers === 'string' ? JSON.parse(stage.tiebreakers) : stage.tiebreakers;
                 const stageProgression = buildProgressionArray(progressionData) 
 
                 const updatedGroups = stage.groups.map((group: any) => {
                     // Calculate the standings table array dynamically for THIS specific group
-                    const standingsTable = buildStandings(group.matches || [], JSON.parse(tiebreakers), stage.pts_per_win, stage.pts_per_draw, stageProgression);
+                    const standingsTable = buildStandings(group.matches || [], tiebreakerData, stage.pts_per_win, stage.pts_per_draw, stageProgression);
 
                     return {
                         ...group,
@@ -274,6 +295,7 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
             return {
                 ...row,
                 stages: updatedStages,
+                venues: venues,
                 szn_config: szn_config
             };
         });
@@ -313,7 +335,6 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
             };
         });
 
-
         const finalSort = performanceArray.sort((a, b) => {
             if (b.placing !== a.placing) {
                 return b.placing - a.placing
@@ -342,6 +363,7 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
             performances: finalSort
         });
     } catch (error) {
+        console.log(error)
         res.status(500).json({ error: 'Error trying to fetch country data' })
     }
 }
