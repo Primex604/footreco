@@ -2,6 +2,9 @@
     "header": {
         "devNotes": "Dev Notes"
     },
+    "tournament": {
+        "venues": "Tournament Venues"
+    },
     "tables": {
         "headers": {
             "position": "Pos",

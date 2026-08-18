@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import styles from './match-compact.module.scss';
-import { useSelection } from '../../contexts/selectionContext';
 import { matchService } from '../../services/matchService';
 import { useLayoutVisibility } from '../../contexts/layoutContext';
 import { useParams } from 'react-router-dom';
 import FootballPitch from '../../assets/Football_pitch.svg?react';
-import { MatchScoreLine, renderIcon } from '../general/match-ui';
+import { HistoryTable, MatchScoreLine, renderIcon } from '../general/match-ui';
+import { useMatchStore } from '../../contexts/store';
 
 const home = 'H'
 const away = 'A'
@@ -107,7 +107,8 @@ const TeamPanel: React.FC<any> = ({data, side}) => {
 function MatchCompact() {
     const { matchId } = useParams<{ matchId: string }>();
     const { setVisibleSides } = useLayoutVisibility();
-    const { selectedMatch, setSelectedMatch } = useSelection();
+    const selectedMatch = useMatchStore((state: any) => state.selectedMatch)
+    const setSelectedMatch = useMatchStore((state:any) => state.setSelectedMatch)
     const [data, setData] = useState<any>(null);
 
     useEffect(() => {
@@ -159,6 +160,13 @@ function MatchCompact() {
                 <button onClick={() => {setSelectedMatch(null)}}>X</button>
             </header>
             <MatchScoreLine match={data} isHeader={true}/>
+
+            <hr/>
+            <div>
+                <p>Previous History</p>
+                <HistoryTable history={data.history}/>
+            </div>
+            <hr/>
 
             <div className={styles.mainTacticalLayout}>
                 <TeamPanel data={data} side={home}/>

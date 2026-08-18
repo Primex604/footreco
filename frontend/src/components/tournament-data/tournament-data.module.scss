@@ -13,6 +13,12 @@
     }
 }
 
+.title{
+    border-bottom: 1px solid gray;
+    text-align: left;
+    width: 100%;
+}
+
 .tabs {
     display: flex;
     flex-wrap: wrap;
@@ -35,7 +41,7 @@
         transition: background 0.2s ease;
     }
 
-    :hover {
+    .tab:not(.blocked):hover {
         background-color: #243449;
         color: #ffffff;
     }
@@ -48,6 +54,26 @@
         /* Bright white text */
         border-bottom: 2px solid #007bff;
         /* Optional: Blue accent line underneath */
+    }
+    
+    .blocked{
+        cursor: not-allowed;
+        color: gray;
+    }
+}
+
+.map{
+    width: 100%;
+}
+
+.venuesGrid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr); 
+    gap: 10px;
+
+    .venue{
+        padding: 10px;
+        border: 1px solid gray;
     }
 }
 
@@ -70,7 +96,7 @@
         text-decoration: none;
     }
 
-    :hover {
+    .groupTabItem:hover {
         background-color: #455c7d;
     }
 

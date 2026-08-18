@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import { countryService } from '../../services/countryService';
 import { federationService } from '../../services/federationService';
 import CountryData from '../country-data/country-data';
-import { useSelection } from '../../contexts/selectionContext';
 import TournamentData from '../tournament-data/tournament-data';
 import type { Country } from '../../services/indexdb';
+import { useCountryStore } from '../../contexts/store';
 
 function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
-    const { setSelectedCountry } = useSelection();
+    const setSelectedCountry = useCountryStore((state:any) => state.setSelectedCountry);
     const [countryList, setCountryList] = useState<any[]>([])
     const [confeds, setConfeds] = useState<any[]>([])
     const [selectedTab, setSelectedTab] = useState<string>()
@@ -163,7 +163,7 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 
             {mode === 'tournament' && (
                 <div className={styles.dashboard_2}>
-                    <TournamentData mode={'compact'}/>
+                    <TournamentData/>
                 </div>
             )}
         </>

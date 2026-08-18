@@ -1,8 +1,8 @@
 import type React from 'react';
 import styles from './match-ui.module.scss';
-import { useSelection } from '../../contexts/selectionContext';
 import { CircleFlag } from 'react-circle-flags';
 import { useTL } from '../../contexts/translationContext';
+import { useMatchStore } from '../../contexts/store';
 
 export interface TableProps{
     matches: [] | null,
@@ -87,6 +87,18 @@ export const renderIcon = (eventData: EventData, skipTime?: boolean ) => {
     return `${icon} ${!skipTime ? eventData.time : ''}`;
 }
 
+export const getRowClass = (rowClass: string) => {
+    const classes: Record<string, Record<string, string> | string> = {
+        'first-qualy': styles.qualySpot,
+        'second-qualy': styles.possibleBestThird,
+        'gold-spot': styles.goldSpot,
+        'silver-spot': styles.silverSpot,
+        'bronze-spot': styles.bronzeSpot
+    };
+
+    return classes[rowClass] || ''
+}
+
 export const CalendarIcon: React.FC<any> = ({matchDate}) => {
     
     const day = matchDate.toLocaleDateString(navigator.language, {
@@ -144,7 +156,7 @@ const getResultMessage = (match: any) => {
                 if(match.home_extra > match.away_extra){
                     return results['home_ex']
                 }
-                else if(match.home_score < match.away_score){
+                else if(match.home_extra < match.away_extra){
                     return results['away_ex']
                 }
                 else{
@@ -175,20 +187,18 @@ export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
 
     if(isHeader){
         return(
-            <>
-                <div className={styles.headerRow}>
-                    {renderTeamBadge(match.home_badge, true, 30)}
-                    <h2 className={styles.team}>{match.home_team}</h2>
-                    <span className={styles.score}>
-                        {home_agg != null ? home_agg : ' '} - {away_agg != null ? away_agg : ' '}
-                        {match.home_pens !== null && match.away_pens !== null && (
-                            <span className={styles.score}>({match.home_pens})  ({match.away_pens})</span>
-                        )}
-                    </span>
-                    <h2 className={styles.team}>{match.away_team}</h2>
-                    {renderTeamBadge(match.away_badge, true, 30)}
-                </div>
-            </>
+            <div className={styles.headerRow}>
+                {renderTeamBadge(match.home_badge, true, 30)}
+                <h2 className={styles.team}>{match.home_team}</h2>
+                <span className={styles.score}>
+                    {home_agg != null ? home_agg : ' '} - {away_agg != null ? away_agg : ' '}
+                    {match.home_pens !== null && match.away_pens !== null && (
+                        <span className={styles.score}>({match.home_pens})  ({match.away_pens})</span>
+                    )}
+                </span>
+                <h2 className={styles.team}>{match.away_team}</h2>
+                {renderTeamBadge(match.away_badge, true, 30)}
+            </div>
         )
     }
 
@@ -219,7 +229,7 @@ export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
 }
 
 export const MatchData: React.FC<MatchDataProps> = ({match}) => {
-    const { setSelectedMatch } = useSelection()
+    const setSelectedMatch = useMatchStore((state:any) => state.setSelectedMatch)
 
     return (
         <div className={styles.match}>
@@ -277,7 +287,10 @@ export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules
 
     const eventIcons: Record<string, Record<string, string> | string> = {
         'first-qualy': styles.qualySpot,
-        'second-qualy': styles.possibleBestThird
+        'second-qualy': styles.possibleBestThird,
+        'gold-spot': styles.goldSpot,
+        'silver-spot': styles.silverSpot,
+        'bronze-spot': styles.bronzeSpot
     };
 
     // 1. Filter columns based on rulesType BEFORE mapping
@@ -438,6 +451,52 @@ export const PerformanceTable: React.FC<any> = ({standings}) => {
                 })}
             </tbody>
             )}
+        </table>
+    )
+}
+
+export const HistoryTable: React.FC<any> = ({history}) => {
+    const historyColumns = [
+        { key: 'tournament', label: 'Tournament'},
+        { key: 'stage', label: 'Stage'},
+        { key: 'home_team', label: 'Home'},
+        { key: 'score', label: 'Score'},
+        { key: 'away_team', label: 'Away'},
+    ]
+
+    return(
+        <table className={styles.footTable}>
+            <thead>
+                <tr>
+                    {historyColumns.map((col) => {
+                        return(
+                            <th key={col.key}>{col.label}</th>
+                        )
+                    })}
+                </tr>
+            </thead>
+            <tbody>
+            {history && history.length > 0 ? (
+                history.map((data: any, index: number) => {
+                    const score = `${(data.home_score + Math.max(data.home_extra_time, 0))} - ${(data.away_score + Math.max(data.away_extra_time, 0))}`
+
+                    return(
+                        <tr key={index}>
+                            {historyColumns.map((col:any) => {
+                                if(col.key == 'score') return <td>{score}</td>
+                                return(
+                                    <td>{data[col.key]}</td>
+                                )
+                            })}
+                        </tr>
+                    )
+                })
+            ) : (
+                <td colSpan={historyColumns.length}>
+                    No previous matches in this tournament between the two
+                </td>
+            )}
+            </tbody>
         </table>
     )
 }

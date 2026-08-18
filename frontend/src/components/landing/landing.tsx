@@ -34,12 +34,6 @@ function Landing({side}:any) {
 		return (hours * 60) + minutes;
 	};
 
-	const handleQuickOption = () => {
-		
-	}
-
-	console.log(latestData)
-
 	return (
 		<div className={styles.dashboard}>
 			{/* Columna Izquierda: Acceso Rápido (Funnel) */}

@@ -1,16 +1,17 @@
 import styles from './country-data.module.scss';
-import { useSelection } from '../../contexts/selectionContext';
 import { useEffect, useState } from 'react';
 import { countryService } from '../../services/countryService';
 import prxRanking from '/PRX_ranking.svg';
 import fifaRanking from '/FIFA_ranking.svg';
 import { Link, useParams } from 'react-router-dom';
+import { useCountryStore } from '../../contexts/store';
 
 const fifaRankingUrl = 'https://inside.fifa.com/fifa-world-ranking/men'
 
 function CountryData(){
     const { countryId } = useParams<{countryId: string}>();
-    const { selectedCountry, setSelectedCountry } = useSelection()
+    const selectedCountry = useCountryStore((state:any) => state.selectedCountry)
+    const setSelectedCountry = useCountryStore((state:any) => state.setSelectedCountry)
     const [ data, setData ] = useState<any>(null);
 
     useEffect(() => {

@@ -1,46 +1,43 @@
 import { useEffect, useState } from 'react';
 import styles from './tournament-data.module.scss';
-import { useSelection } from '../../contexts/selectionContext';
 import { useParams } from 'react-router-dom';
 import { tournamentService } from '../../services/tournamentService';
 import { MatchData, PerformanceTable, renderTeamBadge, TournamentTable } from '../general/match-ui';
+import { useTL } from '../../contexts/translationContext';
+import GeoMap from '../map/map';
+import { useTournamentStore } from '../../contexts/store';
 
-function TournamentData( {mode}: {mode: 'compact' | 'detail' } ){
+function TournamentData(){
+    const { t } = useTL()
+    const selectedTournament = useTournamentStore((state:any) => state.selectedTournament)
+    const setSelectedTournament = useTournamentStore((state:any) => state.setSelectedTournament)
     const { tournamentId } = useParams<{tournamentId: string}>();
-    const { selectedTournament, setSelectedTournament } = useSelection();
+
+    const UITabs = [
+        {value: 'venues', label: t('Venues')},
+        {value: 'standings', label: t('Standings')},
+        {value: 'performance', label: t('Performance')},
+        {value: 'stats', label: t('Stats'), blocked: true},
+    ]
+
     const [ data, setData ] = useState<any>(null);
     const [ seasons, setSeasons ] = useState<any>([]);
     const [ currentSeason, setCurrentSeason ] = useState<number>(0);
-    const [ selectedGroup, setSelectedGroup ] = useState(0);
-    const [ selectedPhase, setSelectedPhase ] = useState('');
+    const [ selectedView, setSelectedView ] = useState(UITabs[0].value);
 
-    const StageComponent: Record<string, React.ComponentType<any>> = {
-        'group stage': ({ stage, selectedGroup, setSelectedGroup, rules }) => (
-            <GroupStage 
-                stageData={stage} 
-                activeGroup={selectedGroup} 
-                changeActiveGroup={setSelectedGroup} 
-                rules={rules}
+    const Views: Record<string, React.ComponentType<any>> = {
+        'standings': ({data, selectedPhase, setSelectedPhase}) => (
+            <StandingsView
+                data={data.seasonData}
+                selectedPhase={selectedPhase}
+                setSelectedPhase={setSelectedPhase}
             />
         ),
-        'first group stage': ({ stage, selectedGroup, setSelectedGroup, rules }) => (
-            <GroupStage 
-                stageData={stage} 
-                activeGroup={selectedGroup} 
-                changeActiveGroup={setSelectedGroup} 
-                rules={rules}
-            />
-        ),
-        'second group stage': ({ stage, selectedGroup, setSelectedGroup, rules }) => (
-            <GroupStage 
-                stageData={stage} 
-                activeGroup={selectedGroup} 
-                changeActiveGroup={setSelectedGroup} 
-                rules={rules}
-            />
-        ),
-        'default': ({stage}) => <KnockoutStage matches={stage.matches}/>
-    };
+        'performance': ({data}) => (<PerformanceTable standings={data.performances} />),
+        'stats': () => (<></>),
+        'venues': ({data}) => (<VenuesView data={data}/>),
+        'default': () => (<></>)
+    }
 
     useEffect(() => {
         const resolveAndFetch = async() => {
@@ -75,7 +72,6 @@ function TournamentData( {mode}: {mode: 'compact' | 'detail' } ){
                     if(fullData && !fullData.error){
                         console.log(fullData)
                         setData(fullData)
-                        setSelectedPhase(fullData.seasonData.stages[0].name)
                     } else {
                         setData([])
                     }
@@ -94,16 +90,7 @@ function TournamentData( {mode}: {mode: 'compact' | 'detail' } ){
     ;
 
     const currentTournament = data?.seasonData;
-    const activeStageData = currentTournament?.stages?.find(
-        (stage: any) => stage.name.toLowerCase() === selectedPhase.toLowerCase()
-    );
-    
-    let hasThirdPlaces = null
-    if(selectedPhase.toLowerCase() === 'group stage' ){
-        hasThirdPlaces = tournamentService.hasThirdSpotQualification(currentTournament.szn_config, activeStageData.groups)
-    }
-
-    const RenderedStage = StageComponent[selectedPhase.toLowerCase()] || StageComponent['default']
+    const RenderedView = Views[selectedView] || Views['default']
 
     return (
         <div className={styles.container}>
@@ -124,45 +111,89 @@ function TournamentData( {mode}: {mode: 'compact' | 'detail' } ){
                 ))}
             </select>
 
-            <div className={styles.tableSection}>
-                <div className={styles.groupStage}>
-                    <div className={styles.tabs}>
-                        {currentTournament.stages.map((stage: any, idx: number) => {
-                            const active = stage.name === selectedPhase
-                            return(
-                                <button 
-                                    key={idx}
-                                    className={`${styles.tab} ${active ? styles.active : ''}`}
-                                    onClick={() => setSelectedPhase(stage.name)}
-                                >
-                                    {stage.name}
-                                </button>
-                            )
-                        })}
-                    </div>
-                    <div key={activeStageData.stage_order}>
-                        <RenderedStage 
-                            stage={activeStageData} 
-                            selectedGroup={selectedGroup} 
-                            setSelectedGroup={setSelectedGroup} 
-                            rules={currentTournament.szn_config}
-                        />
-                    </div>
-                </div>
-                {hasThirdPlaces && hasThirdPlaces.enabled && selectedPhase.toLowerCase() === 'group stage' &&(
-                    <div className={styles.thirdPlaceTable}>
-                        <p>Ranking of third-placed teams</p>
-                        <TournamentTable standings={hasThirdPlaces.teams} rules={hasThirdPlaces.spots} matches={null}/>
-                    </div>
-                )}
-                <PerformanceTable standings={data.performances} />
+            <div className={styles.tabs}>
+                {UITabs.map((tab: any, idx: number) => {
+                    const active = tab.value === selectedView
+                    const blocked = tab.blocked || false
+                    return(
+                        <button 
+                            key={idx}
+                            className={`${styles.tab} ${active ? styles.active : ''} ${blocked ? styles.blocked : ''}`}
+                            onClick={() => setSelectedView(tab.value)}
+                            disabled={tab.blocked || false}
+                        >
+                            {tab.label}
+                        </button>
+                    )
+                })}
             </div>
+            <RenderedView data={data}/>
         </div>
     )
 }
 
-const GroupStage = ({stageData, activeGroup, changeActiveGroup, rules}: any) => {
-    console.log(stageData)
+const StandingsView = ({data}:any) => {
+    const [ selectedPhase, setSelectedPhase ] = useState(data.stages[0].name);
+    const [ selectedGroup, setSelectedGroup ] = useState(0);
+
+    const activeStageData = data?.stages?.find(
+        (stage: any) => stage.name.toLowerCase() === selectedPhase.toLowerCase()
+    );
+    
+    let hasThirdPlaces = null
+    if(selectedPhase.toLowerCase() === 'group stage' ){
+        hasThirdPlaces = tournamentService.hasThirdSpotQualification(data.szn_config, activeStageData.groups)
+    }
+
+    const StageComponent: Record<string, React.ComponentType<any>> = {
+        'groups': ({ stage, selectedGroup, setSelectedGroup }) => (
+            <GroupStage 
+                stageData={stage} 
+                activeGroup={selectedGroup} 
+                changeActiveGroup={setSelectedGroup} 
+            />
+        ),
+        'knockout': ({stage}) => <KnockoutStage matches={stage.matches}/>
+    };
+
+    const RenderedStage = StageComponent[activeStageData.format] || StageComponent['default']
+
+    return(
+        <div className={styles.tableSection}>
+            <div className={styles.groupStage}>
+                <div className={styles.tabs}>
+                    {data.stages.map((stage: any, idx: number) => {
+                        const active = stage.name === selectedPhase
+                        return(
+                            <button 
+                                key={idx}
+                                className={`${styles.tab} ${active ? styles.active : ''}`}
+                                onClick={() => setSelectedPhase(stage.name)}
+                            >
+                                {stage.name}
+                            </button>
+                        )
+                    })}
+                </div>
+                <div key={activeStageData.stage_order}>
+                    <RenderedStage 
+                        stage={activeStageData} 
+                        selectedGroup={selectedGroup} 
+                        setSelectedGroup={setSelectedGroup} 
+                    />
+                </div>
+            </div>
+            {hasThirdPlaces && hasThirdPlaces.enabled && selectedPhase.toLowerCase() === 'group stage' &&(
+                <div className={styles.thirdPlaceTable}>
+                    <p>Ranking of third-placed teams</p>
+                    <TournamentTable standings={hasThirdPlaces.teams} rules={hasThirdPlaces.spots} matches={null}/>
+                </div>
+            )}
+        </div>
+    )
+}
+
+const GroupStage = ({stageData, activeGroup, changeActiveGroup}: any) => {
     const groupData = stageData.groups
     if (!groupData || !groupData[activeGroup]) {
         return <div>Loading group data...</div>; 
@@ -190,14 +221,37 @@ const GroupStage = ({stageData, activeGroup, changeActiveGroup, rules}: any) => 
 }
 
 const KnockoutStage = ({matches}:any) => {
+    return matches.map((mat: any, idx:number) => {
+        return(
+            <MatchData key={idx} match={mat} />
+        )
+    })
+    
+}
+
+const VenuesView = ({data}:any) => {
+    const { t } = useTL()
+    const currentTournament = data.seasonData
+    console.log(currentTournament)
+
     return(
-        <>
-            {matches.map((mat: any) => {
-                return(
-                    <MatchData match={mat} />
-                )
-            })}
-        </>
+        <section>
+            <h3 className={styles.title}>{t('tournament.venues')}</h3>
+            <div className={styles.venuesGrid} style={{'--venue-cols': currentTournament.venues.length / 4} as React.CSSProperties}>
+                {currentTournament.venues.map((venue:any) => {
+                    return (
+                        <div className={styles.venue}>
+                            <p>{venue.city}</p>
+                            <hr/>
+                            <p>{venue.name}</p>
+                        </div>
+                    )
+                })}
+            </div>
+            <div className={styles.map}>
+                <GeoMap markers={currentTournament.venues}/>
+            </div>
+        </section>
     )
 }
 

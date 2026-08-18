@@ -2,13 +2,14 @@ import styles from './country-list.module.scss';
 import { countryService } from '../../services/countryService';
 import { useEffect, useState } from 'react';
 import type { Country } from '../../services/indexdb';
-import { useSelection } from '../../contexts/selectionContext';
+import { useCountryStore, useFederationStore } from '../../contexts/store';
 
 // import geoDataRaw from "../../assets/worldmap.json";
 // const geoData = geoDataRaw as any
 
 function CountryList() {
-    const { selectedFed, setSelectedCountry } = useSelection()
+    const selectedFed = useFederationStore((state:any) => state.selectedFed)
+    const setSelectedCountry = useCountryStore((state:any) => state.setSelectedCountry)
     const [countries, setCountries] = useState<any[]>([]);
 
     useEffect(() => {

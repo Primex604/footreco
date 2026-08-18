@@ -29,7 +29,7 @@ export const useTL = () => {
     
     // Si el componente no está envuelto en un <SelectionProvider>, lanzamos un error claro
     if (!context) {
-        throw new Error("useSelection must be used within a TranslationProvider");
+        throw new Error("useTranslation must be used within a TranslationProvider");
     }
     
     return context;

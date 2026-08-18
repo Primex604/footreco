@@ -3,13 +3,14 @@ import { ComposableMap, Geographies, Geography, ZoomableGroup } from 'react-simp
 import { useTheme } from '../../contexts/themeContext';
 import geoData from "../../assets/worldmap.json";
 import styles from './world-map.module.scss';
-import { useSelection } from '../../contexts/selectionContext';
+import { useFederationStore } from '../../contexts/store';
 
 type FederationName = "UEFA" | "CONMEBOL" | "AFC" | "CAF" | "CONCACAF" | "OFC";
 
 function WorldMap() {
     const { theme } = useTheme();
-    const { selectedFed, setSelectedFed } = useSelection()
+    const selectedFed = useFederationStore((state: any) => state.selectedFed)
+    const setSelectedFed = useFederationStore((state: any) => state.setSelectedFed)
     const [hoveredFed, setHoveredFed] = useState<string | null>(null);
     const [position, setPosition] = useState<{
         center: [number, number]; // This is the magic fix
