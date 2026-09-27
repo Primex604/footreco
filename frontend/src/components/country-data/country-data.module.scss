@@ -13,6 +13,11 @@
     }
 }
 
+.description{
+    display: flex;
+    flex-direction: column;
+}
+
 .ranking_grid{
     display: grid;
     grid-template-columns: 1fr 1fr;

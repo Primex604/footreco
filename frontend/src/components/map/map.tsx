@@ -101,7 +101,7 @@ function GeoMap({ markers }: MapProps) {
                                 }
                             }
                         }
-                        console.log(activeCountry)
+                        // console.log(activeCountry)
                         return geographies.map((geo) => (
                             <Geography
                                 key={geo.rsmKey}

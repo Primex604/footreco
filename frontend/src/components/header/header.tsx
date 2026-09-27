@@ -37,8 +37,8 @@ function Header() {
 				</div>
 
 				<div className={styles.headerTabs}>
-					{tabs.map((tab) => (
-						<button className={styles.tab} onClick={() => openExternal(tab.link)}>
+					{tabs.map((tab, idx) => (
+						<button key={idx} className={styles.tab} onClick={() => openExternal(tab.link)}>
 							<i className={tab.class}></i>{tab.label}
 						</button>
 					))}

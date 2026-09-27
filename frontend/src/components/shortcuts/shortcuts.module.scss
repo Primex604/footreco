@@ -1,0 +1,48 @@
+.dashboard {
+    display: grid;
+    grid-template-columns: 240px 1fr; // Estilo SofaScore
+    gap: 1px;
+    background: #1e293b; // Color de las líneas divisorias
+    min-height: calc(100vh - 64px);
+    color: #f8fafc;
+
+
+    // 👁️ Activador de perspectiva 3D para el efecto libro
+    perspective: 2000px;
+    padding-right: 12px; // Espacio para el efecto de páginas derechas
+}
+.sidebar,
+.widgets,
+.feed {
+    background: #0f172a; // Fondo sólido para las columnas
+    padding: 1.5rem;
+}
+
+.sectionTitle {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: #64748b;
+    letter-spacing: 1px;
+    margin-bottom: 1rem;
+}
+
+a{
+    text-decoration: none;
+}
+.sideItem {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0.8rem;
+    background: transparent;
+    border: none;
+    color: white;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 4px;
+
+    &:hover {
+        background: rgba(255, 255, 255, 0.05);
+    }
+}

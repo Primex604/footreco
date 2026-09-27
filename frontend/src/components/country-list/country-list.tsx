@@ -1,5 +1,5 @@
 import styles from './country-list.module.scss';
-import { countryService } from '../../services/countryService';
+import { countryService } from '../../services/country/countryService';
 import { useEffect, useState } from 'react';
 import type { Country } from '../../services/indexdb';
 import { useCountryStore, useFederationStore } from '../../contexts/store';

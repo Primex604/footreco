@@ -1,8 +1,9 @@
-import { db, apiUrl, type Country } from "./indexdb";
-import { dataLoaderService } from "./dataLoaderService";
+import { db, apiUrl, type Country } from "../indexdb";
+import { useIdbStore } from "../../contexts/store";
+import { IdbCountryService } from "./IdbCountryService";
+
 export const flagPath = import.meta.env.VITE_ROUND_FLAG_URL
 export const flagExtension = import.meta.env.VITE_FLAG_IMG_EXTENSION
-
 
 export const countryService = {
     
@@ -10,6 +11,19 @@ export const countryService = {
         let imagePath = `${flagPath}/${code}.${flagExtension}`
 
         return imagePath
+    },
+
+    async getCountry(name: string){
+        const cachedCountry = await IdbCountryService.getCachedCountry(name)
+
+        if(cachedCountry == null) {
+            const result = await fetch(`${apiUrl}/countries/name/${name}`)
+
+            const country = await result.json()
+            return country[0]
+        }
+
+        return cachedCountry
     },
 
     async getCachedCountry(co: string){
@@ -66,33 +80,20 @@ export const countryService = {
         }
     },
 
-    async getCountryDetail(publicId: string) {
-        const CACHE_DURATION = 1000 * 60 * 60 * 24;
+    async getCountryDetail(publicId: string, region: string|null = null) {
+        try {
+            let data = null
+            if(region){
+                data = await fetchInternationalDetail(publicId, region)
+            } else {
+                data = await fetchCountryDetail(publicId)
+            }
 
-        const cachedData = await db.countryDetails.get(publicId)
-
-        if (cachedData && (Date.now() - cachedData.timestamp < CACHE_DURATION)) {
-            console.log("Serving country detail from Cache");
-            console.log(cachedData)
-            return cachedData.data;
+            return data
+        } catch (error) {
+            console.error("[Co.Serv.detail Error]: ", error)
+            return null
         }
-
-        // 2. Si no está en caché o es viejo, llamar a la API
-        console.log("Fetching country detail from API");
-        const response = await fetch(`${apiUrl}/countries/${publicId}/details`);
-
-        if (!response.ok) throw new Error("Failed to fetch country details");
-
-        const freshData = await response.json();
-
-        // 3. Guardar en IndexedDB con un timestamp actual
-        await db.countryDetails.put({
-            id: publicId,
-            data: freshData,
-            timestamp: Date.now()
-        });
-
-        return freshData;
     },
 
     async getPopularCountryCodes(): Promise<string[]> {
@@ -181,4 +182,77 @@ export const countryService = {
             return [];
         }
     },
+}
+
+const fetchCountryDetail = async (publicId: string) => {
+    const idbAvailable = (useIdbStore.getState() as any).isStoreAvailable
+
+    const storeId = `${publicId}`
+    if(idbAvailable){
+        const cache = await indexedCountryDetail(storeId)
+
+        if(cache.status) return cache.data
+
+        //If it fails
+        console.warn(cache.message)
+    }
+
+    const response = await fetch(`${apiUrl}/countries/${publicId}/details`);
+
+    if (!response.ok) throw new Error("Failed to fetch country details");
+
+    const data = await response.json();
+
+    await db.countryDetails.put({
+        id: storeId,
+        data: data,
+        timestamp: Date.now()
+    });
+
+    return data
+}
+
+const fetchInternationalDetail = async (publicId: string, region: string) => {
+    const idbAvailable = (useIdbStore.getState() as any).isStoreAvailable
+
+    const storeId = `${publicId}-${region}`
+    if(idbAvailable){
+        const cache = await indexedCountryDetail(storeId)
+
+        if(cache && cache.status) return cache.data
+
+        //If it fails
+        console.warn(cache.message)
+    }
+
+    const response = await fetch(`${apiUrl}/countries/${publicId}/details/${region}`);
+
+    //No try-catch to send error up the ladder
+    if (!response.ok) throw new Error("Failed to fetch country details");
+
+    const data = await response.json();
+
+    await db.countryDetails.put({
+        id: storeId,
+        data: data,
+        timestamp: Date.now()
+    });
+
+    return data
+}
+
+const indexedCountryDetail = async (storeId: string) => {
+    const CACHE_DURATION = 1000 * 60 * 60 * 24;
+    
+    try {
+        const cachedData = await db.countryDetails.get(storeId)
+
+        if (cachedData && (Date.now() - cachedData.timestamp < CACHE_DURATION)) {
+            return {status: true, data: cachedData.data, message: 'Serving cached data'};
+        } else{
+            return {status: false, data: null, message: 'Stale cached data, retrieving data from API'}
+        }
+    } catch (error) {
+        return {status: false, data: null, message: 'Error fetching data from Indexeddb, falling back to API'}
+    }
 }

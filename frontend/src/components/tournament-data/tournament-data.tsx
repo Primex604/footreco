@@ -1,53 +1,40 @@
 import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import styles from './tournament-data.module.scss';
-import { useParams } from 'react-router-dom';
-import { tournamentService } from '../../services/tournamentService';
-import { MatchData, PerformanceTable, renderTeamBadge, TournamentTable } from '../general/match-ui';
-import { useTL } from '../../contexts/translationContext';
-import GeoMap from '../map/map';
 import { useTournamentStore } from '../../contexts/store';
+import { tournamentService } from '../../services/tournament/tournamentService';
+import { useTL } from '../../contexts/translationContext';
+import { TeamBadge } from '../../services/assetService';
 
 function TournamentData(){
-    const { t } = useTL()
     const selectedTournament = useTournamentStore((state:any) => state.selectedTournament)
     const setSelectedTournament = useTournamentStore((state:any) => state.setSelectedTournament)
     const { tournamentId } = useParams<{tournamentId: string}>();
-
+    
     const UITabs = [
-        {value: 'venues', label: t('Venues')},
-        {value: 'standings', label: t('Standings')},
-        {value: 'performance', label: t('Performance')},
-        {value: 'stats', label: t('Stats'), blocked: true},
+        {id: 'edition', label: 'Editions'},
+        {id: 'performance', label: 'Team Performances'},
+        {id: 'stats', label: 'Player Stats'},
     ]
 
-    const [ data, setData ] = useState<any>(null);
-    const [ seasons, setSeasons ] = useState<any>([]);
-    const [ currentSeason, setCurrentSeason ] = useState<number>(0);
-    const [ selectedView, setSelectedView ] = useState(UITabs[0].value);
-
     const Views: Record<string, React.ComponentType<any>> = {
-        'standings': ({data, selectedPhase, setSelectedPhase}) => (
-            <StandingsView
-                data={data.seasonData}
-                selectedPhase={selectedPhase}
-                setSelectedPhase={setSelectedPhase}
-            />
+        'edition': ({data}) => (
+            <TournamentEditions editions={data?.editions} />
         ),
-        'performance': ({data}) => (<PerformanceTable standings={data.performances} />),
+        'performance': ({data}) => (<PerformanceView performances={data.performances} finishes={data.editions} />),
         'stats': () => (<></>),
-        'venues': ({data}) => (<VenuesView data={data}/>),
         'default': () => (<></>)
     }
+    
+    const [ selectedView, setSelectedView ] = useState(UITabs[0].id)
+    const [ data, setData ] = useState<any>(null);
 
     useEffect(() => {
         const resolveAndFetch = async() => {
             if(!tournamentId) return;
 
             try {
-                const cachedTournament = await tournamentService.getCachedTournament(tournamentId.replaceAll('-',' '))
-                const tSeasons = await tournamentService.getTournamentSeasons(cachedTournament.id)
-                setSeasons(tSeasons)
-                setCurrentSeason(tSeasons[0].year_start)
+                const cachedTournament = await tournamentService.getTournament(tournamentId.replaceAll('-',' '))
                 
                 if((cachedTournament && !selectedTournament) || (cachedTournament != selectedTournament)) {
                     setSelectedTournament(cachedTournament)
@@ -62,64 +49,42 @@ function TournamentData(){
         resolveAndFetch()
     }, [tournamentId])
 
+    
     useEffect(() => {
         if (!selectedTournament) return;
 
-            const fetchData = async () => {
-                try {
-                    const fullData = await tournamentService.getSeasonData(selectedTournament.id, currentSeason);
+        const fetchData = async () => {
+            try {
+                const fullData = await tournamentService.getTournamentSummary(selectedTournament.id);
 
-                    if(fullData && !fullData.error){
-                        console.log(fullData)
-                        setData(fullData)
-                    } else {
-                        setData([])
-                    }
-                } catch (error) {
-                    console.error("Error loading tournament data: ", error)
+                if(fullData && !fullData.error){
+                    setData(fullData)
+                } else {
+                    setData([])
                 }
-            };
+            } catch (error) {
+                console.error("Error loading tournament data: ", error)
+            }
+        };
 
         fetchData()
-    }, [selectedTournament, currentSeason])
+    }, [selectedTournament])
 
-    if (!selectedTournament || !data || data.seasonData.length == 0) 
-        return(
-            <span>Select a Nation from the list</span>
-        )
-    ;
-
-    const currentTournament = data?.seasonData;
     const RenderedView = Views[selectedView] || Views['default']
 
     return (
         <div className={styles.container}>
-            <div className={styles.tournamentLabel}>
-                <h2>{currentTournament.szn_label}</h2>
-                {/* <img src={countryService.getFlag(selectedCountry.code)} width={50}/> */}
-                {/* <span>{selectedTournament.name}</span> */}
-            </div>
-            <div className={styles.tournamentDesc}>
-                <span>{currentTournament.szn_config.description || ''}</span>
-            </div>
-            <hr/>
-
-            <span>Season: </span>
-            <select onChange={(e) => setCurrentSeason(parseInt(e.target.value))}>
-                {seasons.map((season: any, idx: number) => (
-                    <option key={idx} value={season.year_start}>{season.year_start}</option>
-                ))}
-            </select>
-
+            <header>{selectedTournament?.name}</header>
+            <article></article>
             <div className={styles.tabs}>
                 {UITabs.map((tab: any, idx: number) => {
-                    const active = tab.value === selectedView
+                    const active = tab.id === selectedView
                     const blocked = tab.blocked || false
                     return(
                         <button 
                             key={idx}
                             className={`${styles.tab} ${active ? styles.active : ''} ${blocked ? styles.blocked : ''}`}
-                            onClick={() => setSelectedView(tab.value)}
+                            onClick={() => setSelectedView(tab.id)}
                             disabled={tab.blocked || false}
                         >
                             {tab.label}
@@ -127,131 +92,193 @@ function TournamentData(){
                     )
                 })}
             </div>
-            <RenderedView data={data}/>
+            <RenderedView data={data} />
         </div>
     )
 }
 
-const StandingsView = ({data}:any) => {
-    const [ selectedPhase, setSelectedPhase ] = useState(data.stages[0].name);
-    const [ selectedGroup, setSelectedGroup ] = useState(0);
-
-    const activeStageData = data?.stages?.find(
-        (stage: any) => stage.name.toLowerCase() === selectedPhase.toLowerCase()
-    );
-    
-    let hasThirdPlaces = null
-    if(selectedPhase.toLowerCase() === 'group stage' ){
-        hasThirdPlaces = tournamentService.hasThirdSpotQualification(data.szn_config, activeStageData.groups)
-    }
-
-    const StageComponent: Record<string, React.ComponentType<any>> = {
-        'groups': ({ stage, selectedGroup, setSelectedGroup }) => (
-            <GroupStage 
-                stageData={stage} 
-                activeGroup={selectedGroup} 
-                changeActiveGroup={setSelectedGroup} 
-            />
-        ),
-        'knockout': ({stage}) => <KnockoutStage matches={stage.matches}/>
-    };
-
-    const RenderedStage = StageComponent[activeStageData.format] || StageComponent['default']
+const TournamentEditions = ({editions} : any) => {
+    const location = useLocation(); // Extracts the current route info
+    const mainHeaders = [
+        {key: 'edition', label: 'Edition', colSpan: 3},
+        {key: 'podium', label: 'Podium', colSpan: 4},
+    ]
+    const subHeaders = [
+        {key: 'number', label: 'N°', mainH: 'edition'},
+        {key: 'hosts', label: 'Host(s)', mainH: 'edition'},
+        {key: 'szn_label', label: 'Season', mainH: 'edition'},
+        {key: 'champion', label: 'Champion', mainH: 'podium', rank: 1},
+        {key: 'runnerup', label: 'Runner-up', mainH: 'podium', rank: 2},
+        {key: 'thirdplace', label: 'Third Place', mainH: 'podium', rank: 3},
+        {key: 'fourthplace', label: 'Fourth Place', mainH: 'podium', rank: 4},
+    ]
 
     return(
-        <div className={styles.tableSection}>
-            <div className={styles.groupStage}>
-                <div className={styles.tabs}>
-                    {data.stages.map((stage: any, idx: number) => {
-                        const active = stage.name === selectedPhase
+        <table className={styles.footTable}>
+            <thead>
+                <tr>
+                    {mainHeaders.map((head) => (
+                        <th key={head.key} rowSpan={1} colSpan={head.colSpan}>{head.label}</th>
+                    ))}
+                </tr>
+                <tr>
+                    {subHeaders.map((head) => {
+                        const rowSpan = head.key == 'podium' ? 1 : 2
+                        const colSpan = head.key == 'podium' ? 4 : 1
                         return(
-                            <button 
-                                key={idx}
-                                className={`${styles.tab} ${active ? styles.active : ''}`}
-                                onClick={() => setSelectedPhase(stage.name)}
-                            >
-                                {stage.name}
-                            </button>
+                            <th rowSpan={rowSpan} colSpan={colSpan}  key={head.key}>{head.label}</th>
                         )
                     })}
-                </div>
-                <div key={activeStageData.stage_order}>
-                    <RenderedStage 
-                        stage={activeStageData} 
-                        selectedGroup={selectedGroup} 
-                        setSelectedGroup={setSelectedGroup} 
-                    />
-                </div>
-            </div>
-            {hasThirdPlaces && hasThirdPlaces.enabled && selectedPhase.toLowerCase() === 'group stage' &&(
-                <div className={styles.thirdPlaceTable}>
-                    <p>Ranking of third-placed teams</p>
-                    <TournamentTable standings={hasThirdPlaces.teams} rules={hasThirdPlaces.spots} matches={null}/>
-                </div>
-            )}
-        </div>
-    )
-}
-
-const GroupStage = ({stageData, activeGroup, changeActiveGroup}: any) => {
-    const groupData = stageData.groups
-    if (!groupData || !groupData[activeGroup]) {
-        return <div>Loading group data...</div>; 
-    }
-
-    const groupMatches = groupData![activeGroup].matches
-    const groupStandings = groupData![activeGroup].standings
-
-    const MAX_COLUMNS = 6
-    const columns = groupData.length == MAX_COLUMNS ? MAX_COLUMNS : groupData.length / 2
-
-    return(
-        <div className={styles.groupSection}>
-            <div className={styles.groupTabs} style={{'--grid-cols': columns} as React.CSSProperties} >
-                {groupData.map((group: any, index: number) => {
-                    const active = index === activeGroup
+                </tr>
+            </thead>
+            <tbody>
+                {editions && editions.map((edition: any, idx: number) => {
                     return(
-                        <button key={index} className={`${styles.groupTabItem} ${active ? styles.active : ''}`} onClick={() => changeActiveGroup(index)}>{group.name}</button>
+                        <tr key={idx}>
+                            {subHeaders.map((head, sIdx) => {
+                                const headerMap: Record<string, Record<string, () => React.JSX.Element> | any> = {
+                                    'edition': {
+                                        'number': () => <td key={`n-${sIdx}`}>{editions.length - (idx)}</td>,
+                                        'hosts': () => 
+                                            <td key={`host-${sIdx}`}>
+                                                {edition.hosts.map((co:any) => (
+                                                <div className={styles.podiumPos} key={`${co.host_iso}-${idx}`}>
+                                                    <TeamBadge path={co.host_iso} size={20}/>
+                                                    {co.host}
+                                                </div>
+                                                ))}
+                                            </td>,
+                                        'szn_label': () =>  
+                                            <td key={`key-${sIdx}`}>
+                                                <Link key={head.key} to={`${location.pathname}/${edition.year_start}`} >
+                                                    {edition[head.key]}
+                                                </Link>
+                                            </td>,
+                                    },
+                                    'podium': () => {
+                                        const podium = edition.participants
+                                        const pod = podium[(head.rank! - 1)]
+
+                                        return (
+                                            <td key={`podium-${sIdx}`}>
+                                                <div className={styles.podiumPos}>
+                                                    <TeamBadge path={pod.badge} size={20}/>
+                                                    {pod.team}
+                                                </div>
+                                            </td>
+                                        ) 
+                                    },
+                                    'default': () => <td key={`key-${sIdx}`}>{`${edition[head.key]}`}</td>
+                                };
+                                
+                                const mapData = headerMap[head.mainH]
+
+                                return (typeof mapData === 'function' ? mapData() : mapData[head.key]()) || mapData['default']
+                            })}
+                        </tr>
                     )
                 })}
-            </div>
-            <TournamentTable matches={groupMatches} standings={groupStandings} rules={null}/>
-        </div>
+            </tbody>
+        </table>
     )
 }
 
-const KnockoutStage = ({matches}:any) => {
-    return matches.map((mat: any, idx:number) => {
-        return(
-            <MatchData key={idx} match={mat} />
-        )
-    })
-    
-}
+const PerformanceView = ({performances, finishes}:any) => {
+    const options = [
+        {key: 'all_time', label: 'All-Time Table'},
+        {key: 'summary', label: 'Placing Summary'},
+        {key: 'medal', label: 'Medal Table'},
+        {key: 'general', label: 'General Records'},
+    ]
 
-const VenuesView = ({data}:any) => {
-    const { t } = useTL()
-    const currentTournament = data.seasonData
-    console.log(currentTournament)
+    const [ selectedOption, setSelectedOption ] = useState(options[0].key)
+
+    const ViewComponent: Record<string, React.ComponentType<any>> = {
+        'all_time': ({ data }) => (<AllTimeTable performances={data}/>
+        ),
+        'summary': ({data}) => <></>,
+        'medal': ({data}) => <></>,
+        'general': ({data}) => <></>,
+        'default': ({data}) => <></>
+    };
+
+    const RenderedComponent = ViewComponent[selectedOption] || ViewComponent['default']
 
     return(
-        <section>
-            <h3 className={styles.title}>{t('tournament.venues')}</h3>
-            <div className={styles.venuesGrid} style={{'--venue-cols': currentTournament.venues.length / 4} as React.CSSProperties}>
-                {currentTournament.venues.map((venue:any) => {
-                    return (
-                        <div className={styles.venue}>
-                            <p>{venue.city}</p>
-                            <hr/>
-                            <p>{venue.name}</p>
-                        </div>
+        <>
+            <div className={styles.groupTabs}>
+                {options.map((op: any, index: number) => {
+                    return(
+                        <button key={index} className={`${styles.groupTabItem}`} onClick={() => setSelectedOption(op.key)}>{op.label}</button>
                     )
                 })}
             </div>
-            <div className={styles.map}>
-                <GeoMap markers={currentTournament.venues}/>
-            </div>
-        </section>
+            <RenderedComponent data={performances} />
+        </>
+    )
+}
+
+const AllTimeTable = ({performances}:any) => {
+    const { t } = useTL();
+
+    const columns = [
+        { key: 'rank', label: t('tables.headers.rank')},
+        { key: 'team', label: t('tables.headers.team'), class: styles.team},
+        { key: 'matches_played', label: t('tables.headers.played')},
+        { key: 'total_wins', label: t('tables.headers.won')},
+        { key: 'total_draws', label: t('tables.headers.drawn')},
+        { key: 'total_losses', label: t('tables.headers.lost')},
+        { key: 'goals_for', label: t('tables.headers.goalsFor')},
+        { key: 'goals_against', label: t('tables.headers.goalsAgainst')},
+        { key: 'goals_for_extratime', label: t('GFex')},
+        { key: 'goals_against_extratime', label: t('GAex')},
+        { key: 'goals_for_total', label: t('GF Total')},
+        { key: 'goals_against_total', label: t('GA Total')},
+        { key: 'goal_difference', label: t('tables.headers.goalDifference')},
+        { key: 'total_points', label: t('tables.headers.points')},
+        { key: 'total_fixed_points', label: t('Pts Fixed')},
+    ]
+
+    return(
+        <table className={styles.footTable}>
+            <thead>
+                <tr>
+                    {columns.map((col) => (
+                        <th key={col.key}>{col.label}</th>
+                    ))}
+                </tr>
+            </thead>
+            {performances && performances.length > 0 && (
+            <tbody>
+                {performances.map((perf: any, index: number) => {
+                    const colData = (data:any) => {
+                        const values: Record<string, any> = {
+                            'rank': index + 1,
+                            'goals_for_total': perf['goals_for'] + (perf['goals_for_extratime'] || 0),
+                            'goals_against_total': perf['goals_against'] + (perf['goals_against_extratime'] || 0),
+                            'goal_difference': (perf['goals_for'] + (perf['goals_for_extratime'] || 0)) - (perf['goals_against'] + (perf['goals_against_extratime'] || 0)),
+                            'team': 
+                                <div className={styles.teamRow}>
+                                    <TeamBadge path={perf.badge} size={20}/>
+                                    {perf[data.key]}
+                                </div>
+                            ,
+                        }
+
+                        return <td key={data.key} className={data.class || ''}>{values[data.key] ?? perf[data.key]}</td>                   
+                    }
+                    
+                    return(
+                        <tr key={index}>
+                            {columns.map((col) => (
+                                colData(col)
+                            ))}
+                        </tr>
+                    )
+                })}
+            </tbody>
+            )}
+        </table>
     )
 }
 

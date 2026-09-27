@@ -19,6 +19,8 @@ export const federationService = {
             allConfederations = await res.json();
         }
 
+        console.log(allConfederations)
+
         const dynamicTabs = allConfederations
             .filter((fed: Federation) => fed.type?.toLowerCase() === type.toLowerCase())
             .map((fed: Federation) => fed.acronym)
@@ -28,4 +30,30 @@ export const federationService = {
         return tabList
     },
 
+    async getRegionFederations(region: string) {
+        let federations = []
+
+        try {
+            federations = await db.federations.toArray()
+
+            if(federations.length === 0) {
+                console.warn(`IndexedDB federations ${region} empty. Fetching from API fallback.`);
+                const res = await fetch(`${apiUrl}/countries/allActive`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ region: region })
+                });
+                federations = await res.json();
+            }
+        } catch (error) {
+            const res = await fetch(`${apiUrl}/countries/allActive`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ region: region })
+            })
+            federations = await res.json();
+        }
+
+        return federations
+    }
 }

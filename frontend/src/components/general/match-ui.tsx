@@ -1,8 +1,8 @@
 import type React from 'react';
 import styles from './match-ui.module.scss';
-import { CircleFlag } from 'react-circle-flags';
 import { useTL } from '../../contexts/translationContext';
 import { useMatchStore } from '../../contexts/store';
+import { TeamBadge } from '../../services/assetService';
 
 export interface TableProps{
     matches: [] | null,
@@ -32,6 +32,9 @@ export interface EventData{
 export interface Match{
     match_id: string | null,
     match_number: number | null,
+    venue: string | null,
+    venue_city: string | null,
+    venue_country: string | null,
     group: string | null,
     home_badge: string | null,
     home_team: string | null,
@@ -47,17 +50,6 @@ export interface Match{
     away_pens: number | null,
     matchdate: string | null,
     events: EventData[]
-}
-
-export const renderTeamBadge = (url: string | null, natTeam: boolean, size: number) => {
-    if(natTeam && url){
-        return (
-            <CircleFlag countryCode={url} height={size} width={size}/>
-        )
-    }
-    else{
-        return null
-    }
 }
 
 export const renderIcon = (eventData: EventData, skipTime?: boolean ) => {
@@ -188,7 +180,7 @@ export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
     if(isHeader){
         return(
             <div className={styles.headerRow}>
-                {renderTeamBadge(match.home_badge, true, 30)}
+                <TeamBadge path={match.home_badge} size={30} className={styles.badge}/>
                 <h2 className={styles.team}>{match.home_team}</h2>
                 <span className={styles.score}>
                     {home_agg != null ? home_agg : ' '} - {away_agg != null ? away_agg : ' '}
@@ -197,7 +189,7 @@ export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
                     )}
                 </span>
                 <h2 className={styles.team}>{match.away_team}</h2>
-                {renderTeamBadge(match.away_badge, true, 30)}
+                <TeamBadge path={match.away_badge} size={30} className={styles.badge}/>
             </div>
         )
     }
@@ -206,10 +198,12 @@ export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
         <>
             <div className={styles.matchRow}>
                 <div className={styles.schedule}>
-                    {/* <CalendarIcon matchDate={matchDate} /> */}
+                    <CalendarIcon matchDate={matchDate} />
+                    <p>{`${match.venue}, ${match.venue_city}`}</p>
+                    <p>{`${match.venue_country}`}</p>
                 </div>
                 <div className={`${styles.team_badge} ${styles.home}`}>
-                    {renderTeamBadge(match.home_badge, true, 30)}
+                    <TeamBadge path={match.home_badge} size={30} className={styles.badge}/>
                     <span className={styles.team}>{match.home_team}</span>
                 </div>
                 <span className={styles.score}>
@@ -220,7 +214,7 @@ export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
                 </span>
                 <div className={`${styles.team_badge} ${styles.away}`}>
                     <span className={styles.team}>{match.away_team}</span>
-                    {renderTeamBadge(match.away_badge, true, 30)}
+                    <TeamBadge path={match.away_badge} size={30} className={styles.badge}/>
                 </div>
             </div>
             <span className={styles.resultMessage}>{resultMessage}</span>
@@ -332,7 +326,7 @@ export const TournamentTable: React.FC<TableProps> = ({matches, standings, rules
                             return (
                                 <td key={data.key} className={data.class || ''}>
                                     <div className={styles.teamRow}>
-                                        {renderTeamBadge(stand.badge, true, 20)}
+                                        <TeamBadge path={stand.badge} size={20} className={styles.badge}/>
                                         {stand[data.key]}
                                     </div>
                                 </td>
@@ -425,7 +419,7 @@ export const PerformanceTable: React.FC<any> = ({standings}) => {
                             return (
                                 <td key={data.key} className={data.class || ''}>
                                     <div className={styles.teamRow}>
-                                        {renderTeamBadge(stand.badge, true, 20)}
+                                        <TeamBadge path={stand.badge} size={20} className={styles.badge}/>
                                         {stand[data.key]}
                                     </div>
                                 </td>

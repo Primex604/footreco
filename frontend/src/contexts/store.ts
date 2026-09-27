@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 
+export const useIdbStore = create((set) => ({
+    isStoreAvailable: false,
+    setStoreAvailable: (availability: boolean) => set({isStoreAvailable: availability})
+}))
+
 export const useMatchStore = create((set) => ({
     selectedMatch: null,
     setSelectedMatch: (match: any) => set({selectedMatch: match})

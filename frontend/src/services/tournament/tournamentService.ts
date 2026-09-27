@@ -1,6 +1,20 @@
-import { db, apiUrl, type Country } from "./indexdb";
+import { db, apiUrl, type Country } from "../indexdb";
+import { IdbTournamentService } from "./IdbTournamentService";
 
 export const tournamentService = {
+
+    async getTournament(tournamentName: string) {
+        const cachedTournament = await IdbTournamentService.getCachedTournament(tournamentName)
+
+        if(cachedTournament == null) {
+            const result = await fetch(`${apiUrl}/tournaments/name/${tournamentName}`)
+
+            const tournament = await result.json()
+            return tournament[0]
+        }
+
+        return cachedTournament
+    },
 
     async getCachedTournament(tournamentName: string){
         try {
@@ -17,6 +31,12 @@ export const tournamentService = {
             console.error(error)
             return null
         }
+    },
+
+    async getTournamentSummary(tournamentId: string){
+        const response = await fetch(`${apiUrl}/tournaments/${tournamentId}`)
+
+        return response.json()
     },
 
     async getTournamentSeasons(tournamentId: string){
@@ -48,8 +68,6 @@ export const tournamentService = {
     },
 
     tiebreakSort(rules: any, a:any, b:any, matches: any){
-        // console.log(rules)
-        // console.log(matches)
         const sorters: Record<string, (a: any, b: any) => number> = {
             'points': (a, b) => b.points - a.points,
             'goal_difference': (a, b) => b.goalDifference - a.goalDifference,

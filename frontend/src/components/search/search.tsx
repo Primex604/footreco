@@ -1,12 +1,15 @@
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './search.module.scss';
 import { useEffect, useState } from 'react';
-import { countryService } from '../../services/countryService';
+import { countryService } from '../../services/country/countryService';
 import { federationService } from '../../services/federationService';
 import CountryData from '../country-data/country-data';
 import TournamentData from '../tournament-data/tournament-data';
 import type { Country } from '../../services/indexdb';
 import { useCountryStore } from '../../contexts/store';
+import SeasonData from '../season-data/season-data';
+import Shortcuts from '../shortcuts/shortcuts';
+import { TeamBadge } from '../../services/assetService';
 
 function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
     const setSelectedCountry = useCountryStore((state:any) => state.setSelectedCountry);
@@ -16,8 +19,7 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 	const [search, setSearch] = useState('');
     const navigate = useNavigate()
 
-    //HARDCODED VARIABLES FOR LIMITED DATA DISPLAY
-    const availableConfs = ['POPULAR', 'ALL']
+    const regionTabs = ['POPULAR', 'INTERNATIONAL', 'EUROPE', 'S. AMERICA', 'N. AMERICA', 'AFRICA', 'ASIA', 'OCEANIA'];
 
     useEffect(() => {
         const fetchPopular = async () => {
@@ -25,9 +27,10 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
                 const confederations = await federationService.getConfederationTabs('Continental');
 
                 //HARDCODED LIMIT
-                const filteredConfeds = confederations.filter(confed => 
-                    availableConfs.includes(confed.toUpperCase())
-                );
+                const filteredConfeds = confederations
+                // .filter(confed => 
+                //     availableConfs.includes(confed.toUpperCase())
+                // );
 
                 setConfeds(filteredConfeds) //setConfeds(confederations)
                 setSelectedTab(filteredConfeds[0]) //setSelectedTab(confederations[0])
@@ -50,22 +53,11 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
                     case 'popular':
                         list = await countryService.getPopularCountries();
                         break;
-                    case 'all':
-                        list = await countryService.getByConfederation('');
-                        break;
                     default:
-                        list = await countryService.getByConfederation(selectedTab!);
+                        list = await federationService.getRegionFederations(selectedTab!);
                         break;
                 }
-
-                //HARDCODED LIMIT
-                const availableDataSources = ['INTERNATIONAL']; // Expand this later if you add data
-
-                const filteredCountries = list.filter((country:any) => 
-                    availableDataSources.includes(country.name.toUpperCase())
-                );
-
-                setCountryList(filteredCountries); //setCountryList(list);
+                setCountryList(list);
             } catch (error) {
                 console.error(error)
             }
@@ -94,7 +86,8 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
             {(mode === 'search' || !mode) &&
             (
                 <div className={styles.dashboard}>
-                    <aside className={styles.sidebar}>
+                    <Shortcuts/>
+                    {/* <aside className={styles.sidebar}>
 						<h3 className={styles.sectionTitle}>TOP LEAGUES</h3>
 						<nav>
 							{leagues.map(l => (
@@ -111,7 +104,7 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 								<span>Search</span>
 							</Link>
 						</nav>
-					</aside>
+					</aside> */}
 
                     <div className={styles.nationsContainer}>
                         {/* <h1>Popular Countries</h1>
@@ -128,8 +121,8 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 
                         {/* <h1>Full List</h1> */}
                         <div className={styles.tabs}>
-                            {confeds.map(fed => (
-                                <button className={`${styles.tab} ${selectedTab === fed ? styles.active : ''}`} onClick={() => setSelectedTab(fed)}>{fed}</button>
+                            {regionTabs.map(reg => (
+                                <button key={`reg-${reg}`} className={`${styles.tab} ${selectedTab === reg ? styles.active : ''}`} onClick={() => setSelectedTab(reg)}>{reg}</button>
                             ))}
                         </div>
                         
@@ -144,12 +137,14 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
                         </div>
 
                         <nav className={styles.nationList}>
-                            {countryList.map(co => (
-                                <li key={co.name} className={styles.nationItem} onClick={() => handleCountryClick(co)}>
-                                    <img src={countryService.getFlag(co.code)} width={50}/>
-                                    {co.name.toUpperCase()}
-                                </li>
-                            ))}
+                            {countryList.map(co => {
+                                return(
+                                    <li key={co.name} className={styles.nationItem} onClick={() => handleCountryClick(co)}>
+                                        <TeamBadge path={co.code} className={styles.img}/>
+                                        {co.name.toUpperCase()}
+                                    </li>
+                                )
+                            })}
                         </nav>
                     </div>
                 </div>
@@ -163,6 +158,7 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 
             {mode === 'tournament' && (
                 <div className={styles.dashboard_2}>
+                    {/* <SeasonData/> */}
                     <TournamentData/>
                 </div>
             )}

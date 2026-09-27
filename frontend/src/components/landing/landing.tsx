@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { matchService } from '../../services/matchService';
 import styles from './landing.module.scss';
 import { Link } from 'react-router-dom';
-import { countryService } from '../../services/countryService';
+import { countryService } from '../../services/country/countryService';
+import Shortcuts from '../shortcuts/shortcuts';
+
 
 function Landing({side}:any) {
 	const [latestData, setLatest] = useState([])
@@ -25,8 +27,6 @@ function Landing({side}:any) {
 	const leagues = [
 		{ id: 'eng', name: 'Premier League', flag: '🇬🇧', color: '#3d195b', url: '/test' },
 		{ id: 'esp', name: 'La Liga', flag: '🇪🇸', color: '#ee1c25', url: '/test'  },
-		{ id: 'ita', name: 'Serie A', flag: '🇮🇹', color: '#008fd7', url: '/test'  },
-		{ id: 'ger', name: 'Bundesliga', flag: '🇩🇪', color: '#d2021b', url: '/test'  },
 	];
 
 	const timeToMinutes = (timeString: string) => {
@@ -38,27 +38,7 @@ function Landing({side}:any) {
 		<div className={styles.dashboard}>
 			{/* Columna Izquierda: Acceso Rápido (Funnel) */}
 			{(side === 'left' || !side) && (
-				<>
-					<aside className={styles.sidebar}>
-						<h3 className={styles.sectionTitle}>TOP LEAGUES</h3>
-						<nav>
-							{leagues.map(l => (
-								<Link to={l.url} viewTransition key={l.id} className={styles.sideItem}>
-									<span className={styles.flag}>{l.flag}</span>
-									{l.name}
-								</Link>
-							))}
-						</nav>
-
-						<h3 className={styles.sectionTitle}>TOOLS</h3>
-						<nav>
-							<Link to={'/search'} viewTransition className={styles.sideItem}>
-								<span>Search</span>
-							</Link>
-						</nav>
-					</aside>
-					
-				</>
+				<Shortcuts />
 			)}
 
 			{(side === 'right' || !side) && (

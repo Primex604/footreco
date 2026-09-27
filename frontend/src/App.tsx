@@ -14,19 +14,33 @@ import MatchCompact from './components/match-compact/match-compact'
 import { LayoutProvider } from './contexts/layoutContext'
 import i18n from './i18n' //DON'T REMOVE
 import { TranslationProvider } from './contexts/translationContext'
+import SeasonData from './components/season-data/season-data'
+import { useIdbStore } from './contexts/store'
 
 function App() {
 	const location = useLocation();
+	const isStoreAvailable = useIdbStore((state:any) => state.isStoreAvailable)
+	const setStoreAvailable = useIdbStore((state:any) => state.setStoreAvailable)
 
 	useEffect(() => {
-		dataLoaderService.initializeCache();
+		const idbInit = async () => {
+			setStoreAvailable(dataLoaderService.isDbAvailable())
+			const isAvailable = await isStoreAvailable
+
+			// if(isAvailable){
+				dataLoaderService.initializeCache();
+			// } else{
+			// 	console.warn('Indexeddb not available, fallback to regular API call')
+			// }
+		}
+
+		idbInit()
 	}, [])
 
 	return (
 		<LayoutProvider>
 			<ThemeProvider>
 				<TranslationProvider>
-					<Header />
 					<AnimatePresence mode='popLayout'>
 						<Routes location={location} key={location.pathname.split('/')[1] || '/'}>
 							<Route element={<Layout /> }>
@@ -60,22 +74,28 @@ function App() {
 												/>
 											}
 										/>
-										<Route
-											path=':tournamentId'
-											element={
-												<Container
-													left={<Search mode={'tournament'} />}
-													right={<MatchCompact/>}
-												/>
-											}
-										/>
+										<Route path=':tournamentId'>
+											<Route
+												index
+												element={
+													<Container
+														left={<Search mode={'tournament'} />}
+														right={<MatchCompact/>}
+													/>
+												}
+											/>
+											<Route
+												path=':seasonId'
+												element={
+													<Container
+														left={<SeasonData/>}
+														right={<MatchCompact/>}
+													/>
+												}
+											/>
+										</Route>
 									</Route>
 								</Route>
-							{/* 
-							<Route index element={ <Layout left={<Search mode={'search'} />} right={<Search mode={'country'} />} /> } />
-							<Route path=':countryId' element={ <Layout left={<Search mode={'search'} />} right={<Search mode={'country'} />} /> } />
-							<Route path='tournament/:tourId' element={ <Layout left={<Search mode={'country'} />} right={<Search mode={'tournament'}/>} /> } />
-							</Route> */}
 							</Route>
 						</Routes>
 					</AnimatePresence>

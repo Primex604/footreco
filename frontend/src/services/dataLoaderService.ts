@@ -26,22 +26,26 @@ export const dataLoaderService = {
         const federations = await db.federations.count();
 
         if (countries === 0) {
-            const response = await fetch(`${apiUrl}/countries/allActive`)
+            const response = await fetch(`${apiUrl}/countries/allActive`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ region: null })
+            })
 
             const coData: Country[] = await response.json();
             await db.countries.bulkPut(coData);
         }
 
-        if (federations === 0) {
-            const response = await fetch(`${apiUrl}/federations`)
+        // if (federations === 0) {
+        //     const response = await fetch(`${apiUrl}/federations`)
 
-            const fedData: Federation[] = await response.json();
-            const formattedFeds = fedData.map((fed, index) => ({
-                ...fed,
-                displayOrder: index
-            }))
-            await db.federations.bulkPut(formattedFeds)
-        }
+        //     const fedData: Federation[] = await response.json();
+        //     const formattedFeds = fedData.map((fed, index) => ({
+        //         ...fed,
+        //         displayOrder: index
+        //     }))
+        //     await db.federations.bulkPut(formattedFeds)
+        // }
         
     },
 
