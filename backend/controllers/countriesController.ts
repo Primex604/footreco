@@ -39,30 +39,120 @@ import { uuidv7 } from "uuidv7";
 //   JOIN tournament_szn_config tsc ON tour.id = tsc.tournament_id
 // WHERE tour.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01'
 
-export const fetchActiveCountries = async (req: Request, res: Response) => {
+export const fetchCountryByName = async (req: Request, res: Response) => {
+    let name = req.params.name
+
     const query = `
         SELECT
             co.public_id AS id,
-            co.name,
+            CASE WHEN co.name = 'International' THEN reg.display_name ELSE co.name END AS name,
             co.iso_code AS code,
-            fed.acronym as confederation
+            reg.name AS region
         FROM 
-            countries co
+            federations fed 
+            LEFT JOIN countries co ON fed.country_id = co.id
             LEFT JOIN federation_members fm ON fm.country_id = co.id
-            LEFT JOIN federations fed ON fed.id = fm.federation_id
+            LEFT JOIN federation_regions freg ON freg.federation_id = fed.id
+            LEFT JOIN regions reg ON reg.name = freg.region_id
+        WHERE
+            LOWER(co.name) = ?1
+    `
+    
+    try {
+        const result = await client.execute({
+            sql: query,
+            args: [name as string]
+        })
+
+        res.json(result.rows)
+    } catch (error) {
+        res.status(500).json({error: 'Error trying to fetch country'})
+    }
+}
+
+export const fetchActiveCountries = async (req: Request, res: Response) => {
+    let region  = req.body?.region
+    let regFilter = 'AND reg.display_name = ?1'
+    if(region == null){
+        regFilter = ''
+    }
+    const query = `
+        SELECT
+            co.public_id AS id,
+            CASE WHEN co.name = 'International' THEN reg.display_name ELSE co.name END AS name,
+            co.iso_code AS code,
+            reg.name AS region
+        FROM 
+            federations fed 
+            LEFT JOIN countries co ON fed.country_id = co.id
+            LEFT JOIN federation_members fm ON fm.country_id = co.id
+            LEFT JOIN federation_regions freg ON freg.federation_id = fed.id
+            LEFT JOIN regions reg ON reg.name = freg.region_id
         WHERE
             co.is_defunct = 0 
-            AND fm.left_year IS NULL;
+            AND reg.display_name = ?1
+            ${regFilter}
+        GROUP BY co.name
+        ORDER BY co.id;
     `
     
     const result = await client.execute({
-        sql: query
+        sql: query,
+        args: [region]
     })
 
     try {
         res.json(result.rows)
     } catch (error) {
         res.status(500).json({error: 'Error trying to fetch countries'})
+    }
+}
+
+export const getInternationalDetail = async (req: Request, res: Response) => {
+    const { id, region } = req.params
+
+    const query = `
+        WITH 
+            intl_tournaments AS (
+                SELECT
+                    co.name,
+                    tour.public_id,
+                    tour.name AS tournament,
+                    CASE WHEN tour.is_defunct = 1 THEN 'inactive' ELSE 'active' END AS status,
+                    tour.is_club_comp
+                FROM tournaments tour
+                    LEFT JOIN federations fed ON fed.id = tour.federation_id
+                    LEFT JOIN countries co ON co.id = fed.country_id
+                    LEFT JOIN federation_regions freg ON freg.federation_id = fed.id
+                WHERE co.public_id = ?1
+                    AND freg.region_id = ?2
+            )
+        SELECT
+			intl.name,
+			CASE WHEN intl.is_club_comp = 1 THEN 'club' ELSE 'national' END AS type,
+			json_group_array(json_object(
+				'id', intl.public_id,
+				'name', intl.tournament,
+				'status', intl.status
+			)) AS tournaments
+		FROM intl_tournaments intl
+		GROUP BY intl.is_club_comp
+    `
+
+    try {
+        const result = await client.execute({
+            sql: query,
+            args: [id as string, region as string]
+        })
+
+        const formattedData = result.rows.map((row) => ({
+            ...row,
+            tournaments: typeof row.tournaments === 'string' ? JSON.parse(row.tournaments) : []
+        }))
+
+        res.json(formattedData)
+    } catch (error) {
+        res.status(500).json({error: 'Error trying to fetch country data'})
     }
 }
 
@@ -85,7 +175,7 @@ export const getCountryDetail = async (req: Request, res: Response) => {
                 )
             )
             FROM tournaments tour 
-            WHERE tour.federation_id = f.id) AS domestic_competitions
+            WHERE tour.federation_id = f.id) AS tournaments
         FROM countries c
         JOIN federations f ON c.id = f.country_id
         LEFT JOIN teams t_team ON c.id = t_team.country_id AND t_team.is_national_team = 1
@@ -101,7 +191,7 @@ export const getCountryDetail = async (req: Request, res: Response) => {
     try {
         const formattedData = result.rows.map(row => ({
             ...row,
-            domestic_competitions: typeof row.domestic_competitions === 'string' ? JSON.parse(row.domestic_competitions) : []
+            tournaments: typeof row.tournaments === 'string' ? JSON.parse(row.tournaments) : []
         }))
         res.json(formattedData)
     } catch (error) {

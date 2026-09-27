@@ -209,7 +209,10 @@ export const getMatchdetail = async (req: Request, res: Response) => {
             fp_a.layout_data AS away_layout,
             json(coalesce(meg.events, '[]')) AS events,
 			hsq.squad AS home_squad,
-			asq.squad AS away_squad
+			asq.squad AS away_squad,
+            ven.name AS venue,
+            ven.city AS venue_city,
+            co.name AS country
         FROM matches mat
             LEFT JOIN teams home_t ON home_t.id = mat.home_team_id
             LEFT JOIN teams away_t ON away_t.id = mat.away_team_id
@@ -220,19 +223,21 @@ export const getMatchdetail = async (req: Request, res: Response) => {
             LEFT JOIN countries co_a ON co_a.id = away_t.country_id
             LEFT JOIN formation_presets fp_h ON fp_h.formation = mat.home_formation
             LEFT JOIN formation_presets fp_a ON fp_a.formation = mat.away_formation
+            LEFT JOIN venues ven ON ven.id = mat.venue_id
+            LEFT JOIN countries co ON co.id = ven.country_id
             JOIN tournament_stages tst ON tst.id = mat.stage_id
             JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
             JOIN tournaments t ON t.id = tsc.tournament_id
         WHERE 
             mat.public_id = ?;
     `
-
-    const result = await client.execute({
-        sql: query,
-        args: [id as string, id as string, id as string]
-    })
-
+    
     try {
+        const result = await client.execute({
+            sql: query,
+            args: [id as string, id as string, id as string]
+        })
+
         const formattedData = await Promise.all(result.rows.map(async row => {
             const { tournament_id, home_id, away_id, matchdate, ...rowData } = row
 

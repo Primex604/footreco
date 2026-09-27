@@ -24,3 +24,5 @@ export const fetchConfederations = async (req: Request, res: Response) => {
         res.status(500).json({error: 'Error trying to fetch countries'})
     }
 }
+
+// https://www.cleanpng.com/png-asian-football-confederation-logo-paro-f-c-footbal-zoe5xx/

@@ -2,6 +2,36 @@ import { Request, Response } from 'express';
 import { client } from '../lib/turso';
 import { buildPerformanceStandings, buildProgressionArray, buildStandings } from './tournamentUtils';
 
+export const fetchTournamentByName = async (req: Request, res: Response) => {
+    const { name } = req.params
+
+    if(!name) {
+        res.status(400).json({error: 'Missing Tournament name parameter'})
+        return;
+    }
+
+    const query = `
+        SELECT 
+            public_id as id,
+            name,
+            CASE WHEN is_defunct = 1 THEN 'inactive' ELSE 'active' END AS status
+        FROM tournaments
+        WHERE LOWER(name) = ?1
+    `
+
+    try {
+        const result = await client.execute({
+            sql: query,
+            args: [name as string]
+        })
+
+        res.json(result.rows)
+    } catch (error) {
+        console.error('Error fetching tournament data:', error);
+        res.status(500).json({ error: 'Error trying to fetch tournament data' })
+    }
+}
+
 export const getSeasons = async (req: Request, res: Response) => {
     const { id } = req.params
 
@@ -23,14 +53,367 @@ export const getSeasons = async (req: Request, res: Response) => {
             sql: query,
             args: [id as string]
         })
-        console.log(result.rows)
         
         res.json(result.rows)
     } catch (error) {
         console.error('Error fetching season data:', error);
         res.status(500).json({ error: 'Error trying to fetch season data' })
     }
+}
 
+const mostCommonMatches = async(tournamentId: string | number, stageFilter: string = 'none') => {
+    const filters: any = {
+        "none": '',
+        "groups": `AND tst.format_type = 'groups'`, 
+        "knockouts": `AND tst.format_type = 'knockout'`, 
+        "finals": `AND tst.format_type = 'knockout' AND tst.name = 'Final'`, 
+        "semifinals": `AND tst.format_type = 'knockout' AND tst.name = 'Semi-finals'`, 
+        "quarterfinals": `AND tst.format_type = 'knockout' AND tst.name = 'Quarter-finals'`, 
+        "R16": `AND tst.format_type = 'knockout' AND tst.name = 'Round of 16'`, 
+    }
+
+    const filter = filters[stageFilter] || ''
+
+    const query = `
+        WITH 
+            RECURSIVE successors AS (
+            SELECT 
+                defunct_team_id AS original_team_id,
+                successor_team_id AS current_team_id
+            FROM team_successors
+
+            UNION ALL
+
+            SELECT 
+                us.original_team_id,
+                cs.successor_team_id
+            FROM successors us
+            JOIN team_successors cs ON us.current_team_id = cs.defunct_team_id
+        ),
+        successor_map AS (
+            SELECT original_team_id, current_team_id AS final_successor_team_id
+            FROM successors t
+            WHERE NOT EXISTS (
+                SELECT 1 FROM team_successors WHERE defunct_team_id = t.current_team_id
+            )
+            GROUP BY original_team_id, current_team_id
+        ),
+        pairs AS (
+            SELECT
+                CASE 
+                    WHEN
+                        coalesce(home_suc.id, m.home_team_id) < coalesce(away_suc.id, m.away_team_id) 
+                        THEN coalesce(home_suc.id, m.home_team_id) 
+                        ELSE coalesce(away_suc.id, m.away_team_id)
+                    END AS team_a, 
+                CASE 
+                    WHEN
+                        coalesce(home_suc.id, m.home_team_id) > coalesce(away_suc.id, m.away_team_id) 
+                        THEN coalesce(home_suc.id, m.home_team_id) 
+                        ELSE coalesce(away_suc.id, m.away_team_id)
+                    END AS team_b,
+                count(*) AS total_matches
+            FROM matches m
+                JOIN tournament_stages tst ON tst.id = m.stage_id
+                JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+                JOIN tournaments t ON t.id = tsc.tournament_id
+                LEFT JOIN successor_map smh ON smh.original_team_id = m.home_team_id
+                LEFT JOIN successor_map sma ON sma.original_team_id = m.away_team_id
+                LEFT JOIN teams home_suc ON home_suc.id = smh.final_successor_team_id
+                LEFT JOIN teams away_suc ON away_suc.id = sma.final_successor_team_id
+            WHERE t.public_id = ?1 
+                ?2
+            GROUP BY 
+                CASE WHEN coalesce(home_suc.id, m.home_team_id) < coalesce(away_suc.id, m.away_team_id) THEN coalesce(home_suc.id, m.home_team_id) ELSE coalesce(away_suc.id, m.away_team_id) END,
+                CASE WHEN coalesce(home_suc.id, m.home_team_id) > coalesce(away_suc.id, m.away_team_id) THEN coalesce(home_suc.id, m.home_team_id) ELSE coalesce(away_suc.id, m.away_team_id) END
+            ORDER BY total_matches DESC
+        )
+
+        SELECT
+            tm_a.short_name,
+            tm_b.short_name,
+            pa.total_matches
+        FROM pairs pa
+            JOIN teams tm_a ON tm_a.id = pa.team_a
+            JOIN teams tm_b ON tm_b.id = pa.team_b
+    `
+    const result = await client.execute({
+        sql: query,
+        args: [tournamentId, filter]
+    })
+
+    return result.rows
+}
+
+const podiumFinishes = async(tournamentId: string | number) => {
+    const query = `
+        WITH
+            RECURSIVE successors AS (
+                SELECT 
+                    defunct_team_id AS original_team_id,
+                    successor_team_id AS current_team_id
+                FROM team_successors
+
+                UNION ALL
+
+                SELECT 
+                    us.original_team_id,
+                    cs.successor_team_id
+                FROM successors us
+                JOIN team_successors cs ON us.current_team_id = cs.defunct_team_id
+            ),
+            successor_map AS (
+                SELECT original_team_id, current_team_id AS final_successor_team_id
+                FROM successors t
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM team_successors WHERE defunct_team_id = t.current_team_id
+                )
+                GROUP BY original_team_id, current_team_id
+            )
+
+        SELECT
+            coalesce(suc.short_name, tms.short_name) AS team,
+            COUNT(*) FILTER (WHERE placing = 1) AS first_places,
+            COUNT(*) FILTER (WHERE placing = 2) AS second_places,
+            COUNT(*) FILTER (WHERE placing = 3) AS third_places,
+            COUNT(*) FILTER (WHERE placing = 4) AS fourth_places
+        FROM tournament_participants tp
+            JOIN tournament_szn_config tsc ON tsc.id = tp.config_id
+            JOIN tournaments t ON t.id = tsc.tournament_id
+            JOIN teams tms ON tms.id = tp.team_id
+            LEFT JOIN successor_map sm ON sm.original_team_id = tms.id
+            LEFT JOIN teams suc ON suc.id = sm.final_successor_team_id
+        WHERE t.public_id = ?1 AND tp.placing <= 4
+        GROUP BY coalesce(suc.short_name, tms.short_name)
+        ORDER BY first_places DESC, second_places DESC, third_places DESC, fourth_places DESC
+    `
+
+    const result = await client.execute({
+        sql: query,
+        args: [tournamentId]
+    })
+
+    return result.rows
+}
+
+const getAllTimeTable = async(tournamentId: string | number) => {
+    const query = `
+        WITH
+            RECURSIVE successors AS (
+                SELECT 
+                    defunct_team_id AS original_team_id,
+                    successor_team_id AS current_team_id
+                FROM team_successors
+
+                UNION ALL
+
+                SELECT 
+                    us.original_team_id,
+                    cs.successor_team_id
+                FROM successors us
+                JOIN team_successors cs ON us.current_team_id = cs.defunct_team_id
+            ),
+            successor_map AS (
+                SELECT original_team_id, current_team_id AS final_successor_team_id
+                FROM successors t
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM team_successors WHERE defunct_team_id = t.current_team_id
+                )
+                GROUP BY original_team_id, current_team_id
+            ),
+            team_stats AS (
+                SELECT
+                    tms.id,
+                    (CASE 
+                        WHEN tms.is_national_team = 1 THEN co.iso_code ELSE NULL
+                    END) AS badge,
+                    tms.short_name AS team,
+                    CASE WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 1 ELSE 0 END AS win,
+                    CASE WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1 ELSE 0 END AS draw,
+                    CASE WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 1 ELSE 0 END AS loss,
+                    CASE 
+                        WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN tst.pts_win
+                        WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN tst.pts_draw
+                        ELSE 0
+                    END AS points,
+                    CASE 
+                        WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 3
+                        WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1
+                        ELSE 0
+                    END AS fixed_points,
+                    m.home_score AS goalsFor,
+                    m.away_score AS goalsAg,
+                    m.home_extra_time AS goalsForExtra,
+                    m.away_extra_time AS goalsAgExtra
+                FROM
+                    matches m
+                    JOIN tournament_stages tst ON tst.id = m.stage_id
+                    JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+                    JOIN tournaments t ON t.id = tsc.tournament_id
+                    JOIN teams tms ON tms.id = m.home_team_id
+                    JOIN countries co ON co.id = tms.country_id
+                WHERE t.public_id = ?1
+                
+                UNION ALL
+                
+                SELECT
+                    tms.id,
+                    (CASE 
+                        WHEN tms.is_national_team = 1 THEN co.iso_code ELSE NULL
+                    END) AS badge,
+                    tms.short_name as team,
+                    CASE WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 1 ELSE 0 END AS win,
+                    CASE WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1 ELSE 0 END AS draw,
+                    CASE WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 1 ELSE 0 END AS loss,
+                    CASE 
+                        WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN tst.pts_win
+                        WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN tst.pts_draw
+                        ELSE 0
+                    END AS points,
+                    CASE 
+                        WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 3
+                        WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1
+                        ELSE 0
+                    END AS fixed_points,
+                    m.away_score AS goalsFor,
+                    m.home_score AS goalsAg,
+                    m.away_extra_time AS goalsForExtra,
+                    m.home_extra_time AS goalsAgExtra
+                FROM
+                    matches m
+                    JOIN tournament_stages tst ON tst.id = m.stage_id
+                    JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+                    JOIN tournaments t ON t.id = tsc.tournament_id
+                    JOIN teams tms ON tms.id = m.away_team_id
+                    JOIN countries co ON co.id = tms.country_id
+                WHERE t.public_id = ?1
+            )
+        SELECT 
+            coalesce(suc.short_name, ts.team) AS team,
+            ts.badge,
+            COUNT(*) AS matches_played,
+            SUM(ts.win) AS total_wins,
+            SUM(ts.draw) AS total_draws,
+            SUM(ts.loss) AS total_losses,
+            SUM(ts.points) AS total_points,
+            SUM(ts.fixed_points) AS total_fixed_points,
+            SUM(ts.goalsFor) AS goals_for,
+            SUM(ts.goalsAg) AS goals_against,
+            SUM(ts.goalsForExtra) AS goals_for_extratime,
+            SUM(ts.goalsAgExtra) AS goals_against_extratime
+        FROM team_stats ts
+            LEFT JOIN successor_map tms ON tms.original_team_id = ts.id
+            LEFT JOIN teams suc ON suc.id = tms.final_successor_team_id
+        GROUP BY coalesce(suc.short_name, ts.team)
+        ORDER BY total_points DESC, total_wins DESC;
+    `
+    
+    const result = await client.execute({
+        sql: query,
+        args: [tournamentId]
+    })
+
+    return result.rows
+}
+
+export const getTournamentSeasons = async (req: Request, res: Response) => {
+    const { id } = req.params
+
+    if(!id){
+        res.status(400).json({ error: 'Missing tournament ID parameter'});
+        return;
+    }
+
+    try {
+        const query = `
+            WITH sorted_participants AS (
+                SELECT
+                    tsc.id AS config_id,
+                    tsc.season_id,
+                    t.short_name,
+                    tp.placing,
+                    s.year_start,
+                    (CASE 
+                        WHEN t.is_national_team = 1 THEN co.iso_code ELSE NULL
+                    END) AS badge
+                FROM
+                    tournament_participants tp
+                    JOIN tournament_szn_config tsc ON tsc.id = tp.config_id
+                    JOIN teams t ON t.id = tp.team_id
+                    JOIN seasons s ON s.year_start = tsc.season_id
+                    JOIN countries co ON co.id = t.country_id
+                ORDER BY tp.placing ASC  
+            ),
+
+            
+			host_countries AS (
+				SELECT
+					th.season_id,
+					json_group_array(
+						json_object(
+							'host', co.name,
+							'host_iso', co.iso_code
+						)
+					) AS host_data
+				FROM
+					countries co
+					JOIN tournament_hosts th ON th.host_country_id = co.id
+					JOIN tournament_szn_config tsc ON tsc.id = th.season_id
+				GROUP BY th.season_id
+			),
+
+            participants_json AS (
+                SELECT
+                    config_id,
+                    json_group_array(
+                        json_object(
+                            'team', short_name,
+                            'placing', placing,
+                            'season', year_start,
+							'badge', badge
+                        )
+                    ) AS szn_participants
+                FROM
+                    sorted_participants
+                GROUP BY season_id 
+            )
+            SELECT 
+                s.year_start,
+                tsc.szn_label,
+                json(coalesce(p.szn_participants, '[]')) AS participants,
+				json(coalesce(hc.host_data, '[]')) AS hosts
+            FROM seasons s
+                JOIN tournament_szn_config tsc ON tsc.season_id = s.year_start
+                JOIN tournaments t ON t.id = tsc.tournament_id
+                JOIN participants_json p ON p.config_id = tsc.id
+				JOIN host_countries hc ON hc.season_id = tsc.id
+            WHERE t.public_id = ?1
+            GROUP BY s.year_start
+            ORDER BY s.year_start DESC;
+        `
+        const result = await client.execute({
+            sql: query,
+            args: [id as string]
+        })
+
+        const allTimeTable = await getAllTimeTable(id as string)
+
+        const parsedRows = result.rows.map(row => {
+            const participants = typeof row.participants === 'string' ? JSON.parse(row.participants) : row.participants;
+            const hosts = typeof row.hosts === 'string' ? JSON.parse(row.hosts) : row.hosts;
+
+            return {
+                ...row,
+                participants: participants,
+                hosts: hosts
+            };
+        });
+        
+        res.json({editions: parsedRows, performances: allTimeTable})
+    } catch (error) {
+        console.error('Error fetching season data:', error);
+        res.status(500).json({ error: 'Error trying to fetch tournament data' })
+    }
 }
 
 export const getTournamentSeasonData = async (req: Request, res: Response) => {
@@ -111,6 +494,9 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                     json_group_array(
                         json_object(
                             'match_id', mat.public_id,
+                            'venue', ven.name,
+                            'venue_city', ven.city,
+                            'venue_country', co.name,
                             'match_number', mat.stage_match_number,
                             'group', tgr.name,
 							'home_badge', CASE 
@@ -146,6 +532,8 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                     LEFT JOIN match_events_grouped meg ON meg.match_id = mat.id
                     LEFT JOIN tournament_stages tst ON tst.id = mat.stage_id
                     LEFT JOIN season_base sb ON sb.config_id = tst.config_id
+                    LEFT JOIN venues ven ON ven.id = mat.venue_id
+                    LEFT JOIN countries co ON co.id = ven.country_id
 				WHERE sb.season_id = ?2
 				GROUP BY mat.group_id, mat.stage_id
             ),
@@ -367,3 +755,346 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
         res.status(500).json({ error: 'Error trying to fetch country data' })
     }
 }
+
+/*
+
+WITH RECURSIVE ultimate_successors AS (
+    -- 1. Base case: Map historical country IDs to immediate successor country IDs
+    SELECT 
+        defunct_country_id AS original_country_id,
+        successor_country_id AS current_country_id
+    FROM country_successors
+
+    UNION ALL
+
+    -- 2. Recursive step: Trace consecutive country transitions down the chain
+    SELECT 
+        us.original_country_id,
+        cs.successor_country_id
+    FROM ultimate_successors us
+    JOIN country_successors cs ON us.current_country_id = cs.defunct_country_id
+),
+final_country_mappings AS (
+    -- 3. Isolate the terminal modern country ID for each defunct country
+    SELECT original_country_id, current_country_id AS final_successor_country_id
+    FROM ultimate_successors t
+    WHERE NOT EXISTS (
+        SELECT 1 FROM country_successors WHERE defunct_country_id = t.current_country_id
+    )
+    GROUP BY original_country_id, current_country_id
+),
+unified_team_mapping AS (
+    -- 4. Map match team IDs to their ultimate team ID destination by routing through country_id
+    SELECT 
+        t_orig.id AS original_team_id,
+        COALESCE(t_succ.id, t_orig.id) AS final_team_id
+    FROM teams t_orig
+    LEFT JOIN final_country_mappings fcm ON t_orig.country_id = fcm.original_country_id
+    LEFT JOIN teams t_succ ON fcm.final_successor_country_id = t_succ.country_id
+)
+, team_stats AS (
+    -- 5. Extract Home metrics using the structural country-to-team mapping matrix
+    SELECT
+        hm.final_team_id AS resolved_team_id,
+        CASE WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 1 ELSE 0 END AS win,
+        CASE WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1 ELSE 0 END AS draw,
+        CASE WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 1 ELSE 0 END AS loss,
+        CASE 
+            WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN tst.pts_win
+            WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN tst.pts_draw
+            ELSE 0
+        END AS points
+    FROM
+        matches m
+        JOIN tournament_stages tst ON tst.id = m.stage_id
+        JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+        JOIN tournaments t ON t.id = tsc.tournament_id
+        JOIN unified_team_mapping hm ON m.home_team_id = hm.original_team_id
+    WHERE t.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01'
+    
+    UNION ALL
+    
+    -- 6. Extract Away metrics using the structural country-to-team mapping matrix
+    SELECT
+        am.final_team_id AS resolved_team_id,
+        CASE WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 1 ELSE 0 END AS win,
+        CASE WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1 ELSE 0 END AS draw,
+        CASE WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 1 ELSE 0 END AS loss,
+        CASE 
+            WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN tst.pts_win
+            WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN tst.pts_draw
+            ELSE 0
+        END AS points
+    FROM
+        matches m
+        JOIN tournament_stages tst ON tst.id = m.stage_id
+        JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+        JOIN tournaments t ON t.id = tsc.tournament_id
+        JOIN unified_team_mapping am ON m.away_team_id = am.original_team_id
+    WHERE t.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01'
+),
+aggregated_stats AS (
+    -- 7. Group strictly by the correct, consolidated team IDs
+    SELECT 
+        resolved_team_id,
+        COUNT(*) AS matches_played,
+        SUM(win) AS total_wins,
+        SUM(draw) AS total_draws,
+        SUM(loss) AS total_losses,
+        SUM(points) AS total_points
+    FROM team_stats
+    GROUP BY resolved_team_id
+)
+-- 8. Final presentation layer to pair the clean modern team names with the merged stats
+SELECT 
+    tms.short_name AS team,
+    a.matches_played,
+    a.total_wins,
+    a.total_draws,
+    a.total_losses,
+    a.total_points
+FROM aggregated_stats a
+JOIN teams tms ON tms.id = a.resolved_team_id
+ORDER BY a.total_points DESC, a.total_wins DESC;
+
+-------------------
+
+
+WITH team_stats AS (
+	SELECT
+		tms.id,
+		tms.short_name as team,
+		CASE WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 1 ELSE 0 END AS win,
+		CASE WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1 ELSE 0 END AS draw,
+		CASE WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 1 ELSE 0 END AS loss,
+		CASE 
+			WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN tst.pts_win
+			WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN tst.pts_draw
+			ELSE 0
+		END AS points,
+		CASE 
+			WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 3
+			WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1
+			ELSE 0
+		END AS fixed_points
+	FROM
+		matches m
+		JOIN tournament_stages tst ON tst.id = m.stage_id
+		JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+		JOIN tournaments t ON t.id = tsc.tournament_id
+		JOIN teams tms ON tms.id = m.home_team_id
+	WHERE t.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01'
+	
+	UNION ALL
+	
+	SELECT
+		tms.id,
+		tms.short_name as team,
+		CASE WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 1 ELSE 0 END AS win,
+		CASE WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1 ELSE 0 END AS draw,
+		CASE WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 1 ELSE 0 END AS loss,
+		CASE 
+			WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN tst.pts_win
+			WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN tst.pts_draw
+			ELSE 0
+		END AS points,
+		CASE 
+			WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 3
+			WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1
+			ELSE 0
+		END AS fixed_points
+	FROM
+		matches m
+		JOIN tournament_stages tst ON tst.id = m.stage_id
+		JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+		JOIN tournaments t ON t.id = tsc.tournament_id
+		JOIN teams tms ON tms.id = m.away_team_id
+	WHERE t.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01'
+)
+SELECT 
+	ts.team,
+	suc.short_name as succesor,
+    coalesce(suc.short_name, ts.team),
+    COUNT(*) AS matches_played,
+    SUM(ts.win) AS total_wins,
+    SUM(ts.draw) AS total_draws,
+    SUM(ts.loss) AS total_losses,
+    SUM(ts.points) AS total_points,
+    SUM(ts.fixed_points) AS total_fixed_points
+FROM team_stats ts
+	LEFT JOIN team_successors tms ON tms.defunct_team_id = ts.id
+	LEFT JOIN teams suc ON suc.id = tms.successor_team_id
+GROUP BY coalesce(suc.short_name, ts.team)
+ORDER BY total_points DESC, total_wins DESC;
+
+
+------------------
+
+
+
+
+WITH team_stats AS (
+	SELECT
+		tms.short_name as team,
+		CASE WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 1 ELSE 0 END AS win,
+		CASE WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1 ELSE 0 END AS draw,
+		CASE WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 1 ELSE 0 END AS loss,
+		CASE 
+			WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN tst.pts_win
+			WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN tst.pts_draw
+			ELSE 0
+		END AS points
+	FROM
+		matches m
+		JOIN tournament_stages tst ON tst.id = m.stage_id
+		JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+		JOIN tournaments t ON t.id = tsc.tournament_id
+		JOIN teams tms ON tms.id = m.home_team_id
+	WHERE t.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01'
+	
+	UNION ALL
+	
+	SELECT
+		tms.short_name as team,
+		CASE WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN 1 ELSE 0 END AS win,
+		CASE WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN 1 ELSE 0 END AS draw,
+		CASE WHEN ((home_score > away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time > away_extra_time)) THEN 1 ELSE 0 END AS loss,
+		CASE 
+			WHEN ((home_score < away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time < away_extra_time)) THEN tst.pts_win
+			WHEN ((home_score = away_score AND home_extra_time IS NULL) OR (home_extra_time IS NOT NULL AND home_extra_time = away_extra_time)) THEN tst.pts_draw
+			ELSE 0
+		END AS points
+	FROM
+		matches m
+		JOIN tournament_stages tst ON tst.id = m.stage_id
+		JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+		JOIN tournaments t ON t.id = tsc.tournament_id
+		JOIN teams tms ON tms.id = m.away_team_id
+	WHERE t.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01'
+)
+SELECT 
+    team,
+    COUNT(*) AS matches_played,
+    SUM(win) AS total_wins,
+    SUM(draw) AS total_draws,
+    SUM(loss) AS total_losses,
+    SUM(points) AS total_points
+FROM team_stats
+GROUP BY team
+ORDER BY total_points DESC, total_wins DESC;
+
+
+
+
+
+
+
+
+
+
+
+
+WITH 
+	RECURSIVE successors AS (
+		SELECT 
+			defunct_team_id AS original_team_id,
+			successor_team_id AS current_team_id
+		FROM team_successors
+
+		UNION ALL
+
+		SELECT 
+			us.original_team_id,
+			cs.successor_team_id
+		FROM successors us
+		JOIN team_successors cs ON us.current_team_id = cs.defunct_team_id
+	),
+	successor_map AS (
+		SELECT original_team_id, current_team_id AS final_successor_team_id
+		FROM successors t
+		WHERE NOT EXISTS (
+			SELECT 1 FROM team_successors WHERE defunct_team_id = t.current_team_id
+		)
+		GROUP BY original_team_id, current_team_id
+	),
+	pairs AS (
+		SELECT
+			CASE 
+				WHEN
+					coalesce(home_suc.id, m.home_team_id) < coalesce(away_suc.id, m.away_team_id) 
+					THEN coalesce(home_suc.id, m.home_team_id) 
+					ELSE coalesce(away_suc.id, m.away_team_id)
+				END AS team_a, 
+			CASE 
+				WHEN
+					coalesce(home_suc.id, m.home_team_id) > coalesce(away_suc.id, m.away_team_id) 
+					THEN coalesce(home_suc.id, m.home_team_id) 
+					ELSE coalesce(away_suc.id, m.away_team_id)
+				END AS team_b,
+			tsc.szn_label,
+			CASE WHEN coalesce(home_suc.id, m.home_team_id) < coalesce(away_suc.id, m.away_team_id) THEN coalesce(home_og.short_name, home_t.short_name) ELSE coalesce(away_og.short_name, away_t.short_name) END AS home_matchname,
+			CASE WHEN coalesce(home_suc.id, m.home_team_id) > coalesce(away_suc.id, m.away_team_id) THEN coalesce(home_og.short_name, home_t.short_name) ELSE coalesce(away_og.short_name, away_t.short_name) END AS away_matchname,
+			
+			CASE WHEN coalesce(home_suc.id, m.home_team_id) < coalesce(away_suc.id, m.away_team_id) THEN m.home_score ELSE m.away_score END AS team_a_score,
+			CASE WHEN coalesce(home_suc.id, m.home_team_id) > coalesce(away_suc.id, m.away_team_id) THEN m.home_score ELSE m.away_score END AS team_b_score,
+			CASE WHEN coalesce(home_suc.id, m.home_team_id) < coalesce(away_suc.id, m.away_team_id) THEN m.home_extra_time ELSE m.away_extra_time END AS team_a_score_ex,
+			CASE WHEN coalesce(home_suc.id, m.home_team_id) > coalesce(away_suc.id, m.away_team_id) THEN m.home_extra_time ELSE m.away_extra_time END AS team_b_score_ex
+		FROM matches m
+			JOIN tournament_stages tst ON tst.id = m.stage_id
+			JOIN tournament_szn_config tsc ON tsc.id = tst.config_id
+			JOIN tournaments t ON t.id = tsc.tournament_id
+			LEFT JOIN successor_map smh ON smh.original_team_id = m.home_team_id
+			LEFT JOIN successor_map sma ON sma.original_team_id = m.away_team_id
+			LEFT JOIN teams home_t ON home_t.id = m.home_team_id
+			LEFT JOIN teams away_t ON away_t.id = m.away_team_id 
+			LEFT JOIN teams home_og ON home_og.id = smh.original_team_id 
+			LEFT JOIN teams away_og ON away_og.id = sma.original_team_id 
+			LEFT JOIN teams home_suc ON home_suc.id = smh.final_successor_team_id
+			LEFT JOIN teams away_suc ON away_suc.id = sma.final_successor_team_id
+		WHERE t.public_id = '019e864d-e2c0-7ce2-91a5-7c887b82ea01' 
+	),
+	grouped_pairs AS (
+		SELECT
+			pa.team_a,
+			(CASE 
+				WHEN tm_a.is_national_team = 1 THEN co_a.iso_code ELSE NULL
+			END) AS badge_a,
+			pa.team_b,
+			(CASE 
+				WHEN tm_b.is_national_team = 1 THEN co_b.iso_code ELSE NULL
+			END) AS badge_b,
+			json_group_array(
+				json_object(
+					'edition', pa.szn_label,
+					'team_a', pa.home_matchname,
+					'team_b', pa.away_matchname,
+					'team_a_score', pa.team_a_score,
+					'team_b_score', pa.team_b_score, 
+					'team_a_extratime', pa.team_a_score_ex,
+					'team_b_extratime', pa.team_b_score_ex
+				)
+			) as matches,
+			count(*) AS total_matches
+		FROM pairs pa
+			JOIN teams tm_a ON tm_a.id = pa.team_a
+			JOIN teams tm_b ON tm_b.id = pa.team_b
+			JOIN countries co_a ON co_a.id = tm_a.country_id
+			JOIN countries co_b ON co_b.id = tm_b.country_id
+		GROUP BY 
+ 			CASE WHEN team_a < team_b THEN team_a ELSE team_b END,
+ 			CASE WHEN team_a > team_b THEN team_a ELSE team_b END
+		ORDER BY total_matches DESC	
+	)
+	
+SELECT
+	tm_a.short_name AS team_a,
+	tm_b.short_name AS team_b,
+	gp.badge_a,
+	gp.badge_b,
+	gp.total_matches,
+	gp.matches
+FROM grouped_pairs gp
+	JOIN teams tm_a ON tm_a.id = gp.team_a
+	JOIN teams tm_b ON tm_b.id = gp.team_b
+LIMIT 10
+ */
