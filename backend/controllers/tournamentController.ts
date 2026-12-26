@@ -362,6 +362,22 @@ export const getTournamentSeasons = async (req: Request, res: Response) => {
 				GROUP BY th.season_id
 			),
 
+            season_assets AS (
+				SELECT
+					tsc.id as season_id,
+                    json_group_array(
+                        json_object(
+                            'asset_id', ast.cloudinary_p_id,
+                            'alt_text', ast.alt_text
+                        )
+                    ) AS szn_assets
+				FROM
+					assets ast 
+					JOIN entity_badges enb ON enb.asset_id = ast.id
+					JOIN tournament_szn_config tsc ON tsc.id = enb.entity_id AND enb.entity_type = 'season'
+                GROUP BY season_id
+			),
+
             participants_json AS (
                 SELECT
                     config_id,
@@ -380,6 +396,7 @@ export const getTournamentSeasons = async (req: Request, res: Response) => {
             SELECT 
                 s.year_start,
                 tsc.szn_label,
+				sas.szn_assets,
                 json(coalesce(p.szn_participants, '[]')) AS participants,
 				json(coalesce(hc.host_data, '[]')) AS hosts
             FROM seasons s
@@ -387,6 +404,7 @@ export const getTournamentSeasons = async (req: Request, res: Response) => {
                 JOIN tournaments t ON t.id = tsc.tournament_id
                 JOIN participants_json p ON p.config_id = tsc.id
 				JOIN host_countries hc ON hc.season_id = tsc.id
+				LEFT JOIN season_assets sas ON sas.season_id = tsc.id
             WHERE t.public_id = ?1
             GROUP BY s.year_start
             ORDER BY s.year_start DESC;
@@ -401,11 +419,13 @@ export const getTournamentSeasons = async (req: Request, res: Response) => {
         const parsedRows = result.rows.map(row => {
             const participants = typeof row.participants === 'string' ? JSON.parse(row.participants) : row.participants;
             const hosts = typeof row.hosts === 'string' ? JSON.parse(row.hosts) : row.hosts;
+            const assets = typeof row.szn_assets === 'string' ? JSON.parse(row.szn_assets) : row.szn_assets;
 
             return {
                 ...row,
                 participants: participants,
-                hosts: hosts
+                hosts: hosts,
+                szn_assets: assets
             };
         });
         
@@ -442,11 +462,14 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
                     tsc.id AS config_id, 
                     tsc.season_id, 
                     tsc.szn_label,
-                    tsc.szn_config
+                    tsc.szn_config,
+					ats.cloudinary_p_id AS season_logo
                 FROM 
                     tournaments tour
                     JOIN tournament_szn_config tsc ON tour.id = tsc.tournament_id
                     JOIN seasons sea ON sea.year_start = tsc.season_id
+					LEFT JOIN entity_badges eb ON eb.entity_id = tsc.id AND eb.entity_type = 'season'
+					LEFT JOIN assets ats ON ats.id = eb.asset_id
                 WHERE 
                     tour.public_id = :tournamentId
                     AND tsc.season_id = ?2
@@ -631,6 +654,7 @@ export const getTournamentSeasonData = async (req: Request, res: Response) => {
             sb.season_id,
             sb.szn_label,
             sb.szn_config,
+			sb.season_logo,
             json_group_array(json(so.stage_json)) AS stages,
             json(COALESCE((SELECT venues_json FROM tournament_venues), '[]')) AS venues
         FROM season_base sb

@@ -41,6 +41,14 @@ import { uuidv7 } from "uuidv7";
 
 export const fetchCountryByName = async (req: Request, res: Response) => {
     let name = req.params.name
+    const regionTabs = ['EUROPE', 'S. AMERICA', 'N. AMERICA', 'AFRICA', 'ASIA', 'OCEANIA'];
+
+    const isInternational = regionTabs.indexOf(name as string)
+
+    let searchFilter = 'LOWER(co.name) = ?1'
+    if(isInternational){
+        searchFilter = `LOWER(co.name) = 'international' AND LOWER(reg.name) = ?1`
+    }
 
     const query = `
         SELECT
@@ -55,7 +63,7 @@ export const fetchCountryByName = async (req: Request, res: Response) => {
             LEFT JOIN federation_regions freg ON freg.federation_id = fed.id
             LEFT JOIN regions reg ON reg.name = freg.region_id
         WHERE
-            LOWER(co.name) = ?1
+            ${searchFilter}
     `
     
     try {
@@ -90,7 +98,6 @@ export const fetchActiveCountries = async (req: Request, res: Response) => {
             LEFT JOIN regions reg ON reg.name = freg.region_id
         WHERE
             co.is_defunct = 0 
-            AND reg.display_name = ?1
             ${regFilter}
         GROUP BY co.name
         ORDER BY co.id;
