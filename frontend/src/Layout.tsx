@@ -3,6 +3,8 @@ import { type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Outlet } from 'react-router-dom';
 import { useLayoutVisibility } from './contexts/layoutContext';
+import Shortcuts from './components/shortcuts/shortcuts';
+import Breadcrumb from './components/breadcrumb/breadcrumb';
 
 export interface LayoutContextType {
 	setSides: (sides: LayoutProps) => void;
@@ -53,24 +55,26 @@ function Layout() {
 
 	return (
 		<div className="border">
-			<div className="container"
-				data-left-visible={visibleSides.left}
-				data-right-visible={visibleSides.right}
-			>
-				<main className="page left">
-					{sides.left}
-				</main>
+			<Shortcuts />
+			<div className='content'>
+				<Breadcrumb/>
+				<div className="container"
+					data-left-visible={visibleSides.left}
+					data-right-visible={visibleSides.right}
+				>
+					<main className="page left">
+						{sides.left}
+					</main>
 
-				{/* Render Center Vertical Separator Line */}
-				<div className="spine"></div>
+					<div className="spine"></div>
 
-				<div className="page right">
-					<div className="page-background" />
-					{renderContent(sides.right)}
+					<div className="page right">
+						<div className="page-background" />
+						{renderContent(sides.right)}
+					</div>
 				</div>
 			</div>
 
-			{/* Keeps the React Router sub-trees running safely */}
 			<Outlet />
 		</div>
 	);

@@ -13,7 +13,7 @@ const LayoutContext = createContext<LayoutContextType | undefined>(undefined);
 
 export function LayoutProvider({ children }: { children: ReactNode }) {
     const [sides, setSides] = useState<LayoutProps>({ left: null, right: null });
-    const [visibleSides, setVisibleSides] = useState({ left: true, right: true });
+    const [visibleSides, setVisibleSides] = useState({ left: true, right: false });
 
     return (
         <LayoutContext.Provider value={{ sides, setSides, visibleSides, setVisibleSides }}>

@@ -6,6 +6,7 @@ import { MatchData, PerformanceTable, TournamentTable } from '../general/match-u
 import { useTL } from '../../contexts/translationContext';
 import GeoMap from '../map/map';
 import { useTournamentStore } from '../../contexts/store';
+import { getAssetImage } from '../../services/assetService';
 
 function SeasonData(){
     const { t } = useTL()
@@ -47,10 +48,9 @@ function SeasonData(){
             if(!tournamentId) return;
 
             try {
-                const cachedTournament = await tournamentService.getCachedTournament(tournamentId.replaceAll('-',' '))
+                const cachedTournament = await tournamentService.getTournament(tournamentId.replaceAll('-',' '))
                 const tSeasons = await tournamentService.getTournamentSeasons(cachedTournament.id)
                 setSeasons(tSeasons)
-                console.log(seasonId)
                 if(seasonId){
                     setCurrentSeason(parseInt(seasonId))
                 } else {
@@ -114,6 +114,7 @@ function SeasonData(){
     return (
         <div className={styles.container}>
             <div className={styles.tournamentLabel}>
+                {getAssetImage(currentTournament.season_logo, '', styles.image)}
                 <h2>{currentTournament.szn_label}</h2>
                 {/* <img src={countryService.getFlag(selectedCountry.code)} width={50}/> */}
                 {/* <span>{selectedTournament.name}</span> */}

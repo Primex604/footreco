@@ -1,21 +1,24 @@
 .dashboard {
     display: grid;
     grid-template-columns: 240px 1fr; // Estilo SofaScore
-    gap: 1px;
-    background: #1e293b; // Color de las líneas divisorias
+    background:  #1e293b; // Color de las líneas divisorias
     min-height: calc(100vh - 64px);
     color: #f8fafc;
 
-
-    // 👁️ Activador de perspectiva 3D para el efecto libro
-    perspective: 2000px;
     padding-right: 12px; // Espacio para el efecto de páginas derechas
 }
-.sidebar,
-.widgets,
-.feed {
+.sidebar {
     background: #0f172a; // Fondo sólido para las columnas
     padding: 1.5rem;
+}
+
+.disabled {
+    pointer-events: none;
+    color: #64748b !important;
+
+    > button {
+        color: #64748b;
+    }
 }
 
 .sectionTitle {

@@ -10,16 +10,18 @@ import { useCountryStore } from '../../contexts/store';
 import SeasonData from '../season-data/season-data';
 import Shortcuts from '../shortcuts/shortcuts';
 import { TeamBadge } from '../../services/assetService';
+import { useLayoutVisibility } from '../../contexts/layoutContext';
 
 function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
     const setSelectedCountry = useCountryStore((state:any) => state.setSelectedCountry);
+    const { setVisibleSides } = useLayoutVisibility();
     const [countryList, setCountryList] = useState<any[]>([])
-    const [confeds, setConfeds] = useState<any[]>([])
     const [selectedTab, setSelectedTab] = useState<string>()
 	const [search, setSearch] = useState('');
     const navigate = useNavigate()
 
-    const regionTabs = ['POPULAR', 'INTERNATIONAL', 'EUROPE', 'S. AMERICA', 'N. AMERICA', 'AFRICA', 'ASIA', 'OCEANIA'];
+    const globalTabs = ['POPULAR', 'INTERNATIONAL']
+    const regionTabs = ['EUROPE', 'S. AMERICA', 'N. AMERICA', 'AFRICA', 'ASIA', 'OCEANIA'];
 
     useEffect(() => {
         const fetchPopular = async () => {
@@ -32,7 +34,7 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
                 //     availableConfs.includes(confed.toUpperCase())
                 // );
 
-                setConfeds(filteredConfeds) //setConfeds(confederations)
+                //setConfeds(filteredConfeds) //setConfeds(confederations)
                 setSelectedTab(filteredConfeds[0]) //setSelectedTab(confederations[0])
             } catch (error) {
                 console.error(error);
@@ -69,43 +71,16 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 
     const handleCountryClick = (country: Country) => {
         setSelectedCountry(country)
+        setVisibleSides((prev) => ({ ...prev, right: true }));
         const url = country.name.toLocaleLowerCase()
-        navigate(`/search/${url}`)
+        navigate(`/tournaments/${url}`)
     }
-
-	
-    const leagues = [
-		{ id: 'eng', name: 'Premier League', flag: '🇬🇧', color: '#3d195b', url: '/test' },
-		{ id: 'esp', name: 'La Liga', flag: '🇪🇸', color: '#ee1c25', url: '/test'  },
-		{ id: 'ita', name: 'Serie A', flag: '🇮🇹', color: '#008fd7', url: '/test'  },
-		{ id: 'ger', name: 'Bundesliga', flag: '🇩🇪', color: '#d2021b', url: '/test'  },
-	];
 
     return(
         <>
             {(mode === 'search' || !mode) &&
             (
                 <div className={styles.dashboard}>
-                    <Shortcuts/>
-                    {/* <aside className={styles.sidebar}>
-						<h3 className={styles.sectionTitle}>TOP LEAGUES</h3>
-						<nav>
-							{leagues.map(l => (
-								<Link to={l.url} viewTransition key={l.id} className={styles.sideItem} >
-									<span className={styles.flag}>{l.flag}</span>
-									{l.name}
-								</Link>
-							))}
-						</nav>
-
-						<h3 className={styles.sectionTitle}>TOOLS</h3>
-						<nav>
-							<Link to={'/map'} viewTransition className={styles.sideItem}>
-								<span>Search</span>
-							</Link>
-						</nav>
-					</aside> */}
-
                     <div className={styles.nationsContainer}>
                         {/* <h1>Popular Countries</h1>
                         <div className={styles.popularGrid}>
@@ -121,22 +96,27 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 
                         {/* <h1>Full List</h1> */}
                         <div className={styles.tabs}>
+                            {globalTabs.map(reg => (
+                                <button key={`reg-${reg}`} className={`${styles.tab} ${selectedTab === reg ? styles.active : ''}`} onClick={() => setSelectedTab(reg)}>{reg}</button>
+                            ))}
+                            
+                        </div>
+                        <div className={styles.tabs}>
                             {regionTabs.map(reg => (
                                 <button key={`reg-${reg}`} className={`${styles.tab} ${selectedTab === reg ? styles.active : ''}`} onClick={() => setSelectedTab(reg)}>{reg}</button>
                             ))}
                         </div>
-                        
-                        <div className={styles.searchWrapper}>
-                            <input
-                                type="text"
-                                placeholder="Search teams, leagues or matches..."
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className={styles.searchInput}
-                            />
-                        </div>
 
                         <nav className={styles.nationList}>
+                            {/* <div className={styles.searchWrapper}>
+                                <input
+                                    type="text"
+                                    placeholder="Search: Countries or Tournaments"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    className={styles.searchInput}
+                                />
+                            </div> */}
                             {countryList.map(co => {
                                 return(
                                     <li key={co.name} className={styles.nationItem} onClick={() => handleCountryClick(co)}>
@@ -158,7 +138,6 @@ function Search( {mode}: {mode: 'search' | 'country' | 'tournament'} ){
 
             {mode === 'tournament' && (
                 <div className={styles.dashboard_2}>
-                    {/* <SeasonData/> */}
                     <TournamentData/>
                 </div>
             )}

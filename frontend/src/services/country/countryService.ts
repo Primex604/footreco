@@ -26,12 +26,6 @@ export const countryService = {
         return cachedCountry
     },
 
-    async getCachedCountry(co: string){
-        const country = await db.countries.where('name').equalsIgnoreCase(co).first();
-
-        return country || null
-    },
-
     async getByConfederation(confed: string) {
         try {
             let countries = [];
@@ -88,6 +82,7 @@ export const countryService = {
             } else {
                 data = await fetchCountryDetail(publicId)
             }
+            console.log(data)
 
             return data
         } catch (error) {

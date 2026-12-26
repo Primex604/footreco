@@ -1,0 +1,25 @@
+.breadContainer{
+    display: flex;
+    flex-direction: row;
+    background-color: #1e293b;
+    padding: 10px 2px;
+    border: darkblue;
+    border-bottom: 1px solid gray;
+
+    .link{
+
+    }
+
+    .backButton{
+        background-color: blue;
+
+        .rotate{
+            transform: rotate(-90deg);
+            padding: 5px;
+        }
+    }
+
+    .separator{
+        padding: 0px 5px;
+    }
+}

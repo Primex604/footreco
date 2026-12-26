@@ -1,8 +1,8 @@
 .container {
     background-color: #1e293b;
     overflow-y: auto;
-    height: 88.5vh;
-    padding: 15px;
+    height: 100svh;
+    padding: 0px 15px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -12,6 +12,14 @@
         align-items: center;
         gap: 10px;
     }
+}
+
+.tournamentLabel{
+    display: flex;
+}
+
+.image{
+    width: 150px;
 }
 
 .title{

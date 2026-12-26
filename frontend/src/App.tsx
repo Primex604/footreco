@@ -54,7 +54,7 @@ function App() {
 									} 
 								/>
 								<Route path='/map' element={<MainSearch />} />
-								<Route path='search'>
+								<Route path='tournaments'>
 									<Route 
 										index
 										element={

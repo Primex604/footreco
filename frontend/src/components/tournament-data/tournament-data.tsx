@@ -4,7 +4,7 @@ import styles from './tournament-data.module.scss';
 import { useTournamentStore } from '../../contexts/store';
 import { tournamentService } from '../../services/tournament/tournamentService';
 import { useTL } from '../../contexts/translationContext';
-import { TeamBadge } from '../../services/assetService';
+import { getAssetImage, TeamBadge } from '../../services/assetService';
 
 function TournamentData(){
     const selectedTournament = useTournamentStore((state:any) => state.selectedTournament)
@@ -12,9 +12,9 @@ function TournamentData(){
     const { tournamentId } = useParams<{tournamentId: string}>();
     
     const UITabs = [
-        {id: 'edition', label: 'Editions'},
-        {id: 'performance', label: 'Team Performances'},
-        {id: 'stats', label: 'Player Stats'},
+        {id: 'edition', label: 'Editions', active: true},
+        {id: 'performance', label: 'Team Performances', active: true},
+        {id: 'stats', label: 'Player Stats', active: false},
     ]
 
     const Views: Record<string, React.ComponentType<any>> = {
@@ -30,32 +30,25 @@ function TournamentData(){
     const [ data, setData ] = useState<any>(null);
 
     useEffect(() => {
-        const resolveAndFetch = async() => {
+        const syncAndFetch = async () => {
+            setData(null)
+            
             if(!tournamentId) return;
 
             try {
-                const cachedTournament = await tournamentService.getTournament(tournamentId.replaceAll('-',' '))
+                const cleanId = tournamentId.replaceAll('-',' ')
+                const cachedTournament = await tournamentService.getTournament(cleanId)
+
+                let currentTournament = selectedTournament
                 
-                if((cachedTournament && !selectedTournament) || (cachedTournament != selectedTournament)) {
+                if((cachedTournament && !selectedTournament) || (cachedTournament !== selectedTournament)) {
                     setSelectedTournament(cachedTournament)
+                    currentTournament = cachedTournament
                 }
 
-                
-            } catch (error) {
-                console.error("Error loading tournament data: ", error)
-            }
-        }
+                if(!currentTournament) return
 
-        resolveAndFetch()
-    }, [tournamentId])
-
-    
-    useEffect(() => {
-        if (!selectedTournament) return;
-
-        const fetchData = async () => {
-            try {
-                const fullData = await tournamentService.getTournamentSummary(selectedTournament.id);
+                const fullData = await tournamentService.getTournamentSummary(currentTournament.id);
 
                 if(fullData && !fullData.error){
                     setData(fullData)
@@ -65,25 +58,35 @@ function TournamentData(){
             } catch (error) {
                 console.error("Error loading tournament data: ", error)
             }
-        };
 
-        fetchData()
-    }, [selectedTournament])
+        }
+
+        syncAndFetch()
+    }, [tournamentId])
+
+    if(!data){
+        return (<span>Loading...</span>)
+    }
 
     const RenderedView = Views[selectedView] || Views['default']
 
     return (
         <div className={styles.container}>
-            <header>{selectedTournament?.name}</header>
-            <article></article>
+            <header>
+                <h2>
+
+                {selectedTournament?.name}
+                </h2>
+            </header>
+            <article>{'Description of tournament'}</article>
             <div className={styles.tabs}>
                 {UITabs.map((tab: any, idx: number) => {
-                    const active = tab.id === selectedView
-                    const blocked = tab.blocked || false
+                    const current = tab.id === selectedView
+                    const active = tab.active || false
                     return(
                         <button 
                             key={idx}
-                            className={`${styles.tab} ${active ? styles.active : ''} ${blocked ? styles.blocked : ''}`}
+                            className={`${styles.tab} ${current ? styles.active : ''} ${active ? '' : styles.blocked}`}
                             onClick={() => setSelectedView(tab.id)}
                             disabled={tab.blocked || false}
                         >
@@ -112,6 +115,8 @@ const TournamentEditions = ({editions} : any) => {
         {key: 'thirdplace', label: 'Third Place', mainH: 'podium', rank: 3},
         {key: 'fourthplace', label: 'Fourth Place', mainH: 'podium', rank: 4},
     ]
+
+    console.log(editions)
 
     return(
         <table className={styles.footTable}>
@@ -151,7 +156,10 @@ const TournamentEditions = ({editions} : any) => {
                                         'szn_label': () =>  
                                             <td key={`key-${sIdx}`}>
                                                 <Link key={head.key} to={`${location.pathname}/${edition.year_start}`} >
-                                                    {edition[head.key]}
+                                                    <div className={styles.seasonContainer}>
+                                                        {getAssetImage(image.asset_id, image.alt_text, styles.image)}
+                                                        {/* {edition[head.key]} */}
+                                                    </div>
                                                 </Link>
                                             </td>,
                                     },
@@ -162,7 +170,7 @@ const TournamentEditions = ({editions} : any) => {
                                         return (
                                             <td key={`podium-${sIdx}`}>
                                                 <div className={styles.podiumPos}>
-                                                    <TeamBadge path={pod.badge} size={20}/>
+                                                    <TeamBadge path={pod.badge} size={50}/>
                                                     {pod.team}
                                                 </div>
                                             </td>
@@ -172,6 +180,7 @@ const TournamentEditions = ({editions} : any) => {
                                 };
                                 
                                 const mapData = headerMap[head.mainH]
+                                const image = edition.szn_assets[0]
 
                                 return (typeof mapData === 'function' ? mapData() : mapData[head.key]()) || mapData['default']
                             })}
@@ -185,10 +194,10 @@ const TournamentEditions = ({editions} : any) => {
 
 const PerformanceView = ({performances, finishes}:any) => {
     const options = [
-        {key: 'all_time', label: 'All-Time Table'},
-        {key: 'summary', label: 'Placing Summary'},
-        {key: 'medal', label: 'Medal Table'},
-        {key: 'general', label: 'General Records'},
+        {key: 'all_time', label: 'All-Time Table', active: true},
+        {key: 'summary', label: 'Placing Summary', active: false},
+        {key: 'medal', label: 'Medal Table', active: false},
+        {key: 'general', label: 'General Records', active: false},
     ]
 
     const [ selectedOption, setSelectedOption ] = useState(options[0].key)
@@ -206,10 +215,19 @@ const PerformanceView = ({performances, finishes}:any) => {
 
     return(
         <>
-            <div className={styles.groupTabs}>
+            <div className={styles.tabs}>
                 {options.map((op: any, index: number) => {
+                    // const current = op.id === selectedView
+                    const active = op.active || false
+
                     return(
-                        <button key={index} className={`${styles.groupTabItem}`} onClick={() => setSelectedOption(op.key)}>{op.label}</button>
+                        <button 
+                            key={index}  
+                            className={`${styles.tab}  ${active ? '' : styles.blocked}`}
+                            onClick={() => setSelectedOption(op.key)}
+                        >
+                            {op.label}
+                        </button>
                     )
                 })}
             </div>
@@ -259,8 +277,8 @@ const AllTimeTable = ({performances}:any) => {
                             'goal_difference': (perf['goals_for'] + (perf['goals_for_extratime'] || 0)) - (perf['goals_against'] + (perf['goals_against_extratime'] || 0)),
                             'team': 
                                 <div className={styles.teamRow}>
-                                    <TeamBadge path={perf.badge} size={20}/>
-                                    {perf[data.key]}
+                                    <TeamBadge path={perf.badge} size={30}/>
+                                    <span>{perf[data.key]}</span>
                                 </div>
                             ,
                         }

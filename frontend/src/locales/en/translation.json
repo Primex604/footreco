@@ -1,6 +1,14 @@
 {
     "header": {
-        "devNotes": "Dev Notes"
+        "home": "Home",
+        "tournaments": "Tournaments",
+        "teams": "Teams",
+        "players": "Players",
+        "rankings": "Rankings",
+        "analysis": "Analysis",
+        "fifa": "FIFA Ranking",
+        "devNotes": "Dev Notes",
+        "contact": "Contact"
     },
     "tournament": {
         "venues": "Tournament Venues"

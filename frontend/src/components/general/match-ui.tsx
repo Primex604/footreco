@@ -199,8 +199,8 @@ export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
             <div className={styles.matchRow}>
                 <div className={styles.schedule}>
                     <CalendarIcon matchDate={matchDate} />
-                    <p>{`${match.venue}, ${match.venue_city}`}</p>
-                    <p>{`${match.venue_country}`}</p>
+                    {/* <p>{`${match.venue}, ${match.venue_city}`}</p> */}
+                    {/* <p>{`${match.venue_country}`}</p> */}
                 </div>
                 <div className={`${styles.team_badge} ${styles.home}`}>
                     <TeamBadge path={match.home_badge} size={30} className={styles.badge}/>
@@ -217,6 +217,7 @@ export const MatchScoreLine: React.FC<MatchDataProps> = ({match, isHeader}) => {
                     <TeamBadge path={match.away_badge} size={30} className={styles.badge}/>
                 </div>
             </div>
+            <p>{`${match.venue}, ${match.venue_city} - ${match.venue_country}`}</p>
             <span className={styles.resultMessage}>{resultMessage}</span>
         </>
     )
